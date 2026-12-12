@@ -194,26 +194,26 @@ histogram_quantile(0.99, sum(rate(minix_order_latency_seconds_bucket{service="mi
 
 ## 5. Images and Helm values
 
-Images: `docker.io/<DOCKERHUB_USER>/minix-engine`, `minix-gateway`, `minix-web`,
+Images: `docker.io/imnotfound/minix-engine`, `minix-gateway`, `minix-web`,
 `minix-replay-runner`. Tag: `<short-git-sha>-<build-number>`.
 
 Jenkins rewrites exactly these keys in `deploy/helm/minix/values.yaml`:
 ```yaml
 engine:
   image:
-    repository: docker.io/<DOCKERHUB_USER>/minix-engine
+    repository: docker.io/imnotfound/minix-engine
     tag: "<tag>"
   tickSize: "0.01"
 gateway:
   image:
-    repository: docker.io/<DOCKERHUB_USER>/minix-gateway
+    repository: docker.io/imnotfound/minix-gateway
     tag: "<tag>"
 web:
   image:
-    repository: docker.io/<DOCKERHUB_USER>/minix-web
+    repository: docker.io/imnotfound/minix-web
     tag: "<tag>"
 replay:
   image:
-    repository: docker.io/<DOCKERHUB_USER>/minix-replay-runner
+    repository: docker.io/imnotfound/minix-replay-runner
     tag: "<tag>"
 ```
