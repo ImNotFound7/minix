@@ -1,0 +1,19 @@
+# secrets
+.env
+.env.*
+*.pem
+*.key
+.vault_pass*
+
+# build output
+target/
+build/
+cmake-build-*/
+__pycache__/
+*.pyc
+
+# IDE and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
