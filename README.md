@@ -58,3 +58,10 @@ Use these locally so nobody collides.
 - Merge with **Create a merge commit**, not squash.
 - Never commit secrets. Credentials live in Jenkins and Ansible Vault.
 - Only the `minix-ci` bot pushes to `main` directly, and only to bump image tags.
+
+## Engine build
+
+`scripts/engine-build.sh` compiles and tests the engine inside the pinned `gcc:14-bookworm` image,
+writes GoogleTest XML to `app/engine/build/test-results/`, builds `minix-engine:dev` and checks that
+it starts. Measured on the Apple Silicon demo Mac (cold cache): native arm64 about 80 s,
+emulated amd64 about 90 s, so multi-arch builds stay enabled.
