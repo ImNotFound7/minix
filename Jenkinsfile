@@ -14,10 +14,18 @@ pipeline {
     }
     stages {
         // Jenkins' own tag-bump commit triggers the webhook too; don't build it again.
+        // Skip only if EVERY commit since the last real build is minix-ci's: a bump can land
+        // on top of a teammate's merge, and that merge must still be built.
         stage('Skip bot commit') {
             steps {
                 script {
-                    env.SKIP = sh(script: 'git log -1 --format=%an', returnStdout: true).trim() == 'minix-ci' ? 'true' : 'false'
+                    env.SKIP = sh(returnStdout: true, script: '''
+                        prev="${GIT_PREVIOUS_SUCCESSFUL_COMMIT:-}"
+                        if [ -z "$prev" ] || ! git cat-file -e "$prev^{commit}" 2>/dev/null; then echo false; exit; fi
+                        total=$(git rev-list --count "$prev..HEAD")
+                        humans=$(git log --format=%an "$prev..HEAD" | grep -cvx minix-ci || true)
+                        if [ "$total" -gt 0 ] && [ "$humans" -eq 0 ]; then echo true; else echo false; fi
+                    ''').trim()
                     env.TAG = "${env.GIT_COMMIT.take(7)}-${env.BUILD_NUMBER}"
                     if (env.SKIP == 'true') {
                         currentBuild.result = 'NOT_BUILT'
