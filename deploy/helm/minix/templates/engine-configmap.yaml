@@ -1,8 +1,0 @@
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: minix-engine-config
-  labels:
-    {{- include "minix.labels" (list . "minix-engine") | nindent 4 }}
-data:
-  MINIX_TICK_SIZE: {{ .Values.engine.tickSize | quote }}

@@ -4,6 +4,8 @@ engine:
     repository: docker.io/imnotfound/minix-engine
     tag: "2e6ef43-18"
   tickSize: "0.01"
+  gate:
+    p99Seconds: "0.05"   # release gate: preview p99 order latency must be below this
   replicas: 1
   resources:
     requests: {cpu: 100m, memory: 64Mi}
