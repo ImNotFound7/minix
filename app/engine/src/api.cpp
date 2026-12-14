@@ -9,6 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include "config.hpp"
+#include "log.hpp"
 
 namespace minix {
 
@@ -82,17 +83,20 @@ void place_order(const httplib::Request& req, httplib::Response& res, Exchange& 
                  std::int64_t tick) {
     const json body = json::parse(req.body, nullptr, false);
     if (body.is_discarded() || !body.is_object()) {
+        log_event("WARN", "order_rejected", {{"reason", "body must be a JSON object"}});
         return fail(res, 400, "body must be a JSON object");
     }
 
     const auto side_it = body.find("side");
     if (side_it == body.end() || !side_it->is_string() || (*side_it != "BUY" && *side_it != "SELL")) {
+        log_event("WARN", "order_rejected", {{"reason", "side must be BUY or SELL"}});
         return fail(res, 400, "side must be BUY or SELL");
     }
     const Side side = *side_it == "BUY" ? Side::Buy : Side::Sell;
 
     const auto reject = [&](const std::string& message) {
         (side == Side::Buy ? metrics.buy_rejected : metrics.sell_rejected).fetch_add(1);
+        log_event("WARN", "order_rejected", {{"side", side_name(side)}, {"reason", message}});
         fail(res, 400, message);
     };
 
@@ -132,7 +136,15 @@ void place_order(const httplib::Request& req, httplib::Response& res, Exchange& 
     json fills = json::array();
     for (const Trade& t : result.fills) {
         fills.push_back(trade_json(t));
+        log_event("INFO", "trade",
+                  {{"trade_id", t.id}, {"symbol", t.symbol}, {"price", from_units(t.price)}, {"qty", t.qty},
+                   {"buy_order_id", t.buy_order_id}, {"sell_order_id", t.sell_order_id}});
     }
+    log_event("INFO", "order_accepted",
+              {{"order_id", o.id}, {"client_order_id", o.client_order_id}, {"symbol", o.symbol},
+               {"side", side_name(o.side)}, {"price", from_units(o.price)}, {"qty", o.qty},
+               {"remaining", o.remaining}, {"status", o.remaining == 0 ? "FILLED" : "OPEN"},
+               {"fills", result.fills.size()}});
     reply(res, 200,
           {{"orderId", o.id},
            {"clientOrderId", o.client_order_id},
@@ -170,8 +182,10 @@ void register_routes(httplib::Server& server, Exchange& exchange, Metrics& metri
     server.Delete(R"(/orders/(\d{1,18}))", [&](const httplib::Request& req, httplib::Response& res) {
         const auto result = exchange.cancel(std::stoll(req.matches[1].str()));
         if (!result) {
+            log_event("WARN", "cancel_rejected", {{"order_id", std::stoll(req.matches[1].str())}});
             return fail(res, 404, "order not found, already filled or already cancelled");
         }
+        log_event("INFO", "order_cancelled", {{"order_id", result->order_id}, {"cancelled_qty", result->cancelled_qty}});
         reply(res, 200, {{"orderId", result->order_id}, {"status", "CANCELLED"}, {"cancelledQty", result->cancelled_qty}});
     });
 
