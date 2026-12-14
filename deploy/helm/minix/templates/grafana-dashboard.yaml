@@ -1,0 +1,11 @@
+# Grafana's sidecar loads every ConfigMap labelled grafana_dashboard, in any namespace.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: minix-grafana-dashboard
+  labels:
+    grafana_dashboard: "1"
+    {{- include "minix.labels" (list . "minix") | nindent 4 }}
+data:
+  minix.json: |-
+{{ .Files.Get "dashboards/minix.json" | indent 4 }}
