@@ -72,6 +72,7 @@ pipeline {
                 sh 'docker buildx build --platform "$PLATFORMS" --target runtime -t "$REGISTRY/minix-engine:$TAG" --push app/engine'
                 sh 'docker buildx build --platform "$PLATFORMS" --target runtime -t "$REGISTRY/minix-gateway:$TAG" --push app/gateway'
                 sh 'docker buildx build --platform "$PLATFORMS" --build-arg VERSION="$TAG" -t "$REGISTRY/minix-web:$TAG" --push app/web-ui'
+                sh 'docker buildx build --platform "$PLATFORMS" -t "$REGISTRY/minix-replay-runner:$TAG" --push app/replay'
             }
         }
         stage('Bump image tags') {
@@ -83,7 +84,7 @@ pipeline {
                         for attempt in 1 2 3; do
                             git fetch -q origin main
                             git checkout -q -B ci-bump origin/main
-                            for c in engine gateway web; do
+                            for c in engine gateway web replay; do
                                 sed -i "/^$c:/,/^[a-z]/ s|^    tag: .*|    tag: \\"$TAG\\"|" "$VALUES"
                             done
                             git diff --quiet && { echo "tags already at $TAG"; exit 0; }
