@@ -2,7 +2,7 @@
 engine:
   image:
     repository: docker.io/imnotfound/minix-engine
-    tag: "bootstrap"
+    tag: "c03f828-1"
   tickSize: "0.01"
   replicas: 1
   resources:
