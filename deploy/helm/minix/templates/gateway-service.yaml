@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: minix-gateway
+  labels:
+    {{- include "minix.labels" (list . "minix-gateway") | nindent 4 }}
+spec:
+  selector:
+    {{- include "minix.selector" "minix-gateway" | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

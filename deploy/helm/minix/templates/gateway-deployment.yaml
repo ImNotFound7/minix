@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minix-gateway
+  labels:
+    {{- include "minix.labels" (list . "minix-gateway") | nindent 4 }}
+spec:
+  # No replicas field: the HPA owns the replica count.
+  selector:
+    matchLabels:
+      {{- include "minix.selector" "minix-gateway" | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "minix.labels" (list . "minix-gateway") | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: gateway
+          image: "{{ .Values.gateway.image.repository }}:{{ .Values.gateway.image.tag }}"
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          env:
+            - name: MINIX_ENGINE_URL
+              value: http://minix-engine:8081
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://minix-postgres:5432/minix
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom: {secretKeyRef: {name: minix-db, key: username}}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: {secretKeyRef: {name: minix-db, key: password}}
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:          # Spring Boot needs ~10-30 s on a small node
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 3
+            failureThreshold: 40
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: http}
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.gateway.resources | nindent 12 }}

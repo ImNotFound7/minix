@@ -3,3 +3,7 @@ engine:
   resources:
     requests: {cpu: 50m, memory: 32Mi}
     limits: {memory: 128Mi}
+gateway:
+  resources:
+    requests: {cpu: 200m, memory: 320Mi}
+    limits: {memory: 640Mi}

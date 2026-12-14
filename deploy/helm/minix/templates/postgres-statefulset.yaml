@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: minix-postgres
+  labels:
+    {{- include "minix.labels" (list . "minix-postgres") | nindent 4 }}
+spec:
+  serviceName: minix-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "minix.selector" "minix-postgres" | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "minix.labels" (list . "minix-postgres") | nindent 8 }}
+    spec:
+      containers:
+        - name: postgres
+          image: {{ .Values.postgres.image }}
+          env:
+            - name: POSTGRES_DB
+              value: minix
+            - name: POSTGRES_USER
+              valueFrom: {secretKeyRef: {name: minix-db, key: username}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: minix-db, key: password}}
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - name: postgres
+              containerPort: 5432
+          readinessProbe:
+            exec: {command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d minix"]}
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.postgres.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.postgres.storage }}

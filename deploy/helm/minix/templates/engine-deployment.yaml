@@ -13,6 +13,9 @@ spec:
     metadata:
       labels:
         {{- include "minix.labels" (list . "minix-engine") | nindent 8 }}
+      annotations:
+        # A tick-size change edits only the ConfigMap; this makes it roll the pods too.
+        checksum/config: {{ include (print $.Template.BasePath "/engine-configmap.yaml") . | sha256sum }}
     spec:
       securityContext:
         runAsNonRoot: true
