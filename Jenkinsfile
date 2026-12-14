@@ -14,8 +14,9 @@ pipeline {
     }
     stages {
         // Jenkins' own tag-bump commit triggers the webhook too; don't build it again.
-        // Skip only if EVERY commit since the last real build is minix-ci's: a bump can land
-        // on top of a teammate's merge, and that merge must still be built.
+        // Skip only if EVERY commit since the last real build is minix-ci's (or says [skip ci],
+        // e.g. a config-only demo change Argo CD deploys by itself): a bump can land on top of
+        // a teammate's merge, and that merge must still be built.
         stage('Skip bot commit') {
             steps {
                 script {
@@ -23,13 +24,13 @@ pipeline {
                         prev="${GIT_PREVIOUS_SUCCESSFUL_COMMIT:-}"
                         if [ -z "$prev" ] || ! git cat-file -e "$prev^{commit}" 2>/dev/null; then echo false; exit; fi
                         total=$(git rev-list --count "$prev..HEAD")
-                        humans=$(git log --format=%an "$prev..HEAD" | grep -cvx minix-ci || true)
+                        humans=$(git log --format='%an|%s' "$prev..HEAD" | grep -v -e '^minix-ci|' -e '\\[skip ci\\]' | grep -c . || true)
                         if [ "$total" -gt 0 ] && [ "$humans" -eq 0 ]; then echo true; else echo false; fi
                     ''').trim()
                     env.TAG = "${env.GIT_COMMIT.take(7)}-${env.BUILD_NUMBER}"
                     if (env.SKIP == 'true') {
                         currentBuild.result = 'NOT_BUILT'
-                        currentBuild.description = 'tag bump by minix-ci, skipped'
+                        currentBuild.description = 'only minix-ci / [skip ci] commits, skipped'
                     } else {
                         currentBuild.description = "tag ${env.TAG}"
                     }
