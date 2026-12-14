@@ -1,0 +1,22 @@
+# Every value can be overridden by an environment variable (e.g. SPRING_DATASOURCE_URL).
+# Credentials have no default: they come from the minix-db Secret in Kubernetes,
+# or from SPRING_DATASOURCE_USERNAME / SPRING_DATASOURCE_PASSWORD when running locally.
+server:
+  port: 8080
+
+spring:
+  application:
+    name: minix-gateway
+  datasource:
+    url: jdbc:postgresql://localhost:5432/minix
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # Flyway owns the schema; Hibernate only checks it
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+minix:
+  engine-url: http://localhost:8081   # MINIX_ENGINE_URL in the cluster
