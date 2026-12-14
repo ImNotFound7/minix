@@ -1,0 +1,18 @@
+# Jenkins on http://localhost:8090. Start: docker compose -f infra/jenkins/docker-compose.yml up -d --build
+services:
+  jenkins:
+    build: .
+    image: minix-jenkins:local
+    container_name: minix-jenkins
+    restart: unless-stopped
+    ports:
+      - "8090:8080"
+    env_file: .env
+    group_add:
+      - "0"            # the Docker socket is root:root 660 inside the container
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  jenkins_home:
