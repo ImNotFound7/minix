@@ -1,0 +1,24 @@
+# Gate 1: replay the golden order stream against the preview; any trade difference fails.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: minix-trade-replay
+  labels:
+    {{- include "minix.labels" (list . "minix-engine") | nindent 4 }}
+spec:
+  args:
+    - name: replay-image
+  metrics:
+    - name: trade-replay
+      provider:
+        job:
+          spec:
+            backoffLimit: 0
+            activeDeadlineSeconds: 300
+            template:
+              spec:
+                restartPolicy: Never
+                containers:
+                  - name: replay
+                    image: {{ "\"{{args.replay-image}}\"" }}
+                    args: ["--engine", "http://minix-engine-preview:8081"]
