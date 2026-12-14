@@ -1,0 +1,16 @@
+# Scrapes every Service labelled minix-engine: the active one AND minix-engine-preview, so the
+# release gate can query only the preview by its `service` label (docs/interfaces.md, section 3).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: minix-engine
+  labels:
+    {{- include "minix.labels" (list . "minix-engine") | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "minix.selector" "minix-engine" | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
