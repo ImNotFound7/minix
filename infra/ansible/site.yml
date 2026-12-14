@@ -12,3 +12,4 @@
     - {role: secrets, tags: secrets}
     - {role: jenkins, tags: jenkins}
     - {role: app, tags: app}
+    - {role: logging, tags: logging}
