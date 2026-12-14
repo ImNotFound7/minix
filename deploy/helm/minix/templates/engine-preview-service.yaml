@@ -1,0 +1,14 @@
+# Points at the new (not yet promoted) engine during a release; the gate tests it here.
+apiVersion: v1
+kind: Service
+metadata:
+  name: minix-engine-preview
+  labels:
+    {{- include "minix.labels" (list . "minix-engine") | nindent 4 }}
+spec:
+  selector:
+    {{- include "minix.selector" "minix-engine" | nindent 4 }}
+  ports:
+    - name: http
+      port: 8081
+      targetPort: http
