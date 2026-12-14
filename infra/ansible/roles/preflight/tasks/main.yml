@@ -1,0 +1,25 @@
+# Fail early with a clear message instead of halfway through the platform install.
+- name: Required tools are installed
+  ansible.builtin.command: "{{ item }} version"
+  loop: [docker, minikube, kubectl, helm]
+  changed_when: false
+
+- name: Helm is version 3
+  ansible.builtin.command: helm version --short
+  register: helm_version
+  changed_when: false
+  failed_when: not helm_version.stdout.startswith('v3.')
+
+- name: Docker has enough memory for Minikube + Jenkins + ELK
+  ansible.builtin.command: docker info --format '{{ "{{" }}.MemTotal{{ "}}" }}'
+  register: docker_mem
+  changed_when: false
+  failed_when: (docker_mem.stdout | int) < 10 * 1024 * 1024 * 1024
+
+- name: Vault secrets are set
+  ansible.builtin.assert:
+    that: lookup("vars", item) | length > 0
+    fail_msg: "{{ item }} is empty: create group_vars/all/vault.yml with ansible-vault (see vault.example.yml)"
+    quiet: true
+  loop: [vault_db_password, vault_jenkins_admin_password, vault_dockerhub_token, vault_github_token,
+         vault_grafana_admin_password]

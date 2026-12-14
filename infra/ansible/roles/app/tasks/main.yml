@@ -1,0 +1,3 @@
+- name: Argo CD application for MiniX (Argo CD then deploys the chart from Git)
+  kubernetes.core.k8s:
+    src: "{{ repo_root }}/deploy/argocd/minix-app.yaml"

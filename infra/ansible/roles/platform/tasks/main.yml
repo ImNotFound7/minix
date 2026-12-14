@@ -1,0 +1,41 @@
+- name: Helm repositories
+  kubernetes.core.helm_repository:
+    name: "{{ item.name }}"
+    repo_url: "{{ item.url }}"
+  loop:
+    - {name: argo, url: https://argoproj.github.io/argo-helm}
+    - {name: prometheus-community, url: https://prometheus-community.github.io/helm-charts}
+
+- name: Argo CD
+  kubernetes.core.helm:
+    name: argocd
+    chart_ref: argo/argo-cd
+    chart_version: "{{ argocd_chart_version }}"
+    release_namespace: argocd
+    create_namespace: true
+    values_files: ["{{ role_path }}/files/argocd-values.yaml"]
+    wait: true
+    wait_timeout: 10m
+
+- name: Argo Rollouts (blue-green release gate)
+  kubernetes.core.helm:
+    name: argo-rollouts
+    chart_ref: argo/argo-rollouts
+    chart_version: "{{ argo_rollouts_chart_version }}"
+    release_namespace: argo-rollouts
+    create_namespace: true
+    wait: true
+
+- name: Prometheus, Grafana and Alertmanager
+  kubernetes.core.helm:
+    name: kube-prometheus-stack
+    chart_ref: prometheus-community/kube-prometheus-stack
+    chart_version: "{{ kube_prometheus_chart_version }}"
+    release_namespace: monitoring
+    create_namespace: true
+    values_files: ["{{ role_path }}/files/kube-prometheus-values.yaml"]
+    set_values:
+      - value: "grafana.adminPassword={{ grafana_admin_password }}"
+    wait: true
+    wait_timeout: 10m
+  no_log: true

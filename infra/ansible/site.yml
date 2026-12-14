@@ -1,0 +1,14 @@
+# Builds the whole platform on this laptop:
+#   ansible-galaxy collection install -r requirements.yml
+#   ansible-playbook site.yml --ask-vault-pass
+# One part only, e.g.: ansible-playbook site.yml --ask-vault-pass --tags platform
+- name: MiniX platform
+  hosts: local
+  gather_facts: false
+  roles:
+    - {role: preflight, tags: preflight}
+    - {role: cluster, tags: cluster}
+    - {role: platform, tags: platform}
+    - {role: secrets, tags: secrets}
+    - {role: jenkins, tags: jenkins}
+    - {role: app, tags: app}

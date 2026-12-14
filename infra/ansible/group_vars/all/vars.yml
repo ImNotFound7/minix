@@ -1,0 +1,21 @@
+# Pinned versions and settings (docs/versions.md). Secrets live in vault.yml (Ansible Vault).
+repo_root: "{{ playbook_dir }}/../.."
+
+minikube_profile: minix
+kubernetes_version: v1.36.4
+minikube_cpus: 6
+minikube_memory: 7g
+
+argocd_chart_version: 10.20.11
+argo_rollouts_chart_version: 2.44.1
+kube_prometheus_chart_version: 96.2.1
+
+app_namespace: minix
+
+# Values that come from the Vault (vault.yml defines the vault_* variables).
+db_username: minix
+db_password: "{{ vault_db_password }}"
+jenkins_admin_password: "{{ vault_jenkins_admin_password }}"
+dockerhub_token: "{{ vault_dockerhub_token }}"
+github_token: "{{ vault_github_token }}"
+grafana_admin_password: "{{ vault_grafana_admin_password }}"
