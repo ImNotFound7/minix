@@ -37,6 +37,19 @@ pipeline {
                 always { junit allowEmptyResults: true, testResults: 'app/engine/build/test-results/engine-tests.xml' }
             }
         }
+        stage('Gateway tests') {
+            when { environment name: 'SKIP', value: 'false' }
+            steps {
+                sh '''
+                    rm -rf app/gateway/build/test-results
+                    docker build --target test-results --output type=local,dest=app/gateway/build/test-results app/gateway
+                    test "$(cat app/gateway/build/test-results/exit-code)" = 0
+                '''
+            }
+            post {
+                always { junit allowEmptyResults: true, testResults: 'app/gateway/build/test-results/*.xml' }
+            }
+        }
         stage('Docker Hub login') {
             when { environment name: 'SKIP', value: 'false' }
             steps {
@@ -45,10 +58,12 @@ pipeline {
                 }
             }
         }
-        stage('Engine image') {
+        stage('Images') {
             when { environment name: 'SKIP', value: 'false' }
             steps {
                 sh 'docker buildx build --platform "$PLATFORMS" --target runtime -t "$REGISTRY/minix-engine:$TAG" --push app/engine'
+                sh 'docker buildx build --platform "$PLATFORMS" --target runtime -t "$REGISTRY/minix-gateway:$TAG" --push app/gateway'
+                sh 'docker buildx build --platform "$PLATFORMS" --build-arg VERSION="$TAG" -t "$REGISTRY/minix-web:$TAG" --push app/web-ui'
             }
         }
         stage('Bump image tags') {
@@ -60,10 +75,12 @@ pipeline {
                         for attempt in 1 2 3; do
                             git fetch -q origin main
                             git checkout -q -B ci-bump origin/main
-                            sed -i "/^engine:/,/^[a-z]/ s|^    tag: .*|    tag: \\"$TAG\\"|" "$VALUES"
+                            for c in engine gateway web; do
+                                sed -i "/^$c:/,/^[a-z]/ s|^    tag: .*|    tag: \\"$TAG\\"|" "$VALUES"
+                            done
                             git diff --quiet && { echo "tags already at $TAG"; exit 0; }
                             git -c user.name=minix-ci -c user.email=minix-ci@users.noreply.github.com \
-                                commit -q -am "deploy: engine $TAG"
+                                commit -q -am "deploy: images $TAG"
                             if git -c credential.helper= \
                                    -c credential.helper='!f(){ echo username=$GH_USER; echo password=$GH_TOKEN; }; f' \
                                    push -q origin HEAD:main; then
