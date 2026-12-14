@@ -1,0 +1,25 @@
+# Scales the gateway on CPU. Needs metrics-server (Ansible enables the Minikube addon)
+# and CPU requests on the gateway container, or the target shows <unknown>.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: minix-gateway
+  labels:
+    {{- include "minix.labels" (list . "minix-gateway") | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: minix-gateway
+  minReplicas: {{ .Values.gateway.hpa.minReplicas }}
+  maxReplicas: {{ .Values.gateway.hpa.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.gateway.hpa.cpuPercent }}
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 60   # shrink back within a minute after the load stops (demo)
