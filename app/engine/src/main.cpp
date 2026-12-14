@@ -1,5 +1,4 @@
 #include <csignal>
-#include <cstdio>
 #include <cstdlib>
 
 #include <httplib.h>
@@ -7,6 +6,7 @@
 #include "api.hpp"
 #include "config.hpp"
 #include "exchange.hpp"
+#include "log.hpp"
 #include "metrics.hpp"
 
 int main() {
@@ -16,7 +16,9 @@ int main() {
     const char* tick_env = std::getenv("MINIX_TICK_SIZE");
     const auto tick = minix::parse_tick(tick_env);
     if (!tick) {
-        std::fprintf(stderr, "invalid MINIX_TICK_SIZE '%s': need a positive multiple of 0.0001\n", tick_env);
+        minix::log_event("ERROR", "bad_config",
+                         {{"MINIX_TICK_SIZE", tick_env ? tick_env : ""},
+                          {"reason", "need a positive multiple of 0.0001"}});
         return 1;
     }
 
@@ -28,10 +30,9 @@ int main() {
     httplib::Server server;
     minix::register_routes(server, exchange, metrics, *tick);
 
-    std::printf("minix-engine listening on :%d, tick size %.4f\n", port, minix::from_units(*tick));
-    std::fflush(stdout);
+    minix::log_event("INFO", "engine_started", {{"port", port}, {"tick_size", minix::from_units(*tick)}});
     if (!server.listen("0.0.0.0", port)) {
-        std::fprintf(stderr, "cannot listen on port %d\n", port);
+        minix::log_event("ERROR", "listen_failed", {{"port", port}});
         return 1;
     }
     return 0;
