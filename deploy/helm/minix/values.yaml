@@ -2,7 +2,7 @@
 engine:
   image:
     repository: docker.io/imnotfound/minix-engine
-    tag: "b98446f-9"
+    tag: "f86e09e-11"
   tickSize: "0.01"
   replicas: 1
   resources:
@@ -11,11 +11,11 @@ engine:
 gateway:
   image:
     repository: docker.io/imnotfound/minix-gateway
-    tag: "bootstrap"
+    tag: "f86e09e-11"
 web:
   image:
     repository: docker.io/imnotfound/minix-web
-    tag: "bootstrap"
+    tag: "f86e09e-11"
 replay:
   image:
     repository: docker.io/imnotfound/minix-replay-runner
