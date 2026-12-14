@@ -21,6 +21,16 @@ spring:
         jdbc:
           time_zone: UTC
 
+# One JSON object per line for Filebeat -> Logstash -> Kibana.
+# Key-value pairs from the code (event, order_id, ...) become top-level fields.
+logging:
+  structured:
+    format:
+      console: logstash
+    json:
+      add:
+        service: gateway
+
 minix:
   engine-url: http://localhost:8081   # MINIX_ENGINE_URL in the cluster
 
