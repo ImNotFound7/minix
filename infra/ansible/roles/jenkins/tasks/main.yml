@@ -1,0 +1,14 @@
+- name: Jenkins is running (docker compose, port 8090)
+  ansible.builtin.command: docker compose up -d --build
+  args:
+    chdir: "{{ repo_root }}/infra/jenkins"
+  register: jenkins_up
+  changed_when: "'Started' in jenkins_up.stderr or 'Recreated' in jenkins_up.stderr"
+
+- name: Jenkins answers
+  ansible.builtin.uri:
+    url: http://localhost:8090/login
+  register: jenkins_login
+  until: jenkins_login.status == 200
+  retries: 40
+  delay: 3
