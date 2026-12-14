@@ -1,4 +1,4 @@
-// MiniX pipeline: push to main -> build -> test -> push images to Docker Hub -> bump tags in Git.
+// MiniX pipeline: push to main -> test -> build -> push images to Docker Hub -> bump tags in Git.
 // Argo CD sees the tag bump and deploys. Jenkins never talks to the cluster.
 pipeline {
     agent any
@@ -26,6 +26,15 @@ pipeline {
                         currentBuild.description = "tag ${env.TAG}"
                     }
                 }
+            }
+        }
+        stage('Engine tests') {
+            when { environment name: 'SKIP', value: 'false' }
+            steps {
+                sh './scripts/engine-build.sh'
+            }
+            post {
+                always { junit allowEmptyResults: true, testResults: 'app/engine/build/test-results/engine-tests.xml' }
             }
         }
         stage('Docker Hub login') {
