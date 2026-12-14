@@ -1,0 +1,14 @@
+# Removes everything site.yml created. Docker Hub images and Git history stay.
+- name: MiniX teardown
+  hosts: local
+  gather_facts: false
+  tasks:
+    - name: Stop Jenkins (keeps its volume)
+      ansible.builtin.command: docker compose down
+      args:
+        chdir: "{{ playbook_dir }}/../jenkins"
+      changed_when: true
+
+    - name: Delete the Minikube cluster
+      ansible.builtin.command: minikube delete -p {{ minikube_profile }}
+      changed_when: true
