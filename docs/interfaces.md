@@ -102,7 +102,7 @@ Response `200`, **oldest first**:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `MINIX_TICK_SIZE` | `0.01` | Price tick. Comes from Helm values through the engine ConfigMap |
+| `MINIX_TICK_SIZE` | `0.01` | Price tick. Comes from Helm value `engine.tickSize`, set in the pod template |
 | `MINIX_PORT` | `8081` | HTTP port |
 
 ### Matching rules
@@ -188,7 +188,8 @@ histogram_quantile(0.99, sum(rate(minix_order_latency_seconds_bucket{service="mi
 | Web UI Service | `minix-web` (port 80, forwarded to 8082 locally) |
 | PostgreSQL Service | `minix-postgres` (port 5432), database `minix` |
 | DB Secret | `minix-db`, keys `username`, `password` (created by Ansible) |
-| Engine ConfigMap | `minix-engine-config`, key `MINIX_TICK_SIZE` |
+| Engine tick size | `MINIX_TICK_SIZE` env in the Rollout pod template, from `engine.tickSize` (per release, not a shared ConfigMap) |
+| Engine release | Argo Rollout `minix-engine` (blue-green), AnalysisTemplates `minix-trade-replay`, `minix-latency-p99` |
 | Container port name | `http` on every app container (ServiceMonitors use it) |
 | Pod label | `app.kubernetes.io/name: <component>` (`minix-engine`, `minix-gateway`, `minix-web`) |
 
