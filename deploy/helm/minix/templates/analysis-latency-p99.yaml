@@ -1,5 +1,7 @@
 # Gate 2: p99 order latency of the preview, from Prometheus, must stay under the limit.
-# Waits for the replay traffic to be scraped (ServiceMonitor every 15 s) before querying.
+# The preview is a fresh pod, so its cumulative histogram is exactly the gate's replay traffic.
+# No rate(): Prometheus may first scrape the preview after the replay is done, and rate() over
+# a counter that never moved is NaN. NaN (no data) fails the gate on purpose.
 apiVersion: argoproj.io/v1alpha1
 kind: AnalysisTemplate
 metadata:
@@ -19,4 +21,4 @@ spec:
         prometheus:
           address: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
           query: |
-            histogram_quantile(0.99, sum(rate(minix_order_latency_seconds_bucket{service="minix-engine-preview"}[3m])) by (le))
+            histogram_quantile(0.99, sum(minix_order_latency_seconds_bucket{service="minix-engine-preview"}) by (le))
