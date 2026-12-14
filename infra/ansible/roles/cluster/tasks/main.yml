@@ -1,0 +1,15 @@
+- name: Minikube cluster is running
+  ansible.builtin.command: >
+    minikube start -p {{ minikube_profile }} --driver=docker
+    --kubernetes-version={{ kubernetes_version }}
+    --cpus={{ minikube_cpus }} --memory={{ minikube_memory }}
+  register: minikube_start
+  changed_when: "'Creating' in minikube_start.stdout"
+
+- name: metrics-server is enabled (needed by the gateway HPA)
+  ansible.builtin.command: minikube -p {{ minikube_profile }} addons enable metrics-server
+  changed_when: false
+
+- name: kubectl points at the cluster
+  ansible.builtin.command: kubectl config use-context {{ minikube_profile }}
+  changed_when: false
