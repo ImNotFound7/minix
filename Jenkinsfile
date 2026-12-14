@@ -1,0 +1,74 @@
+// MiniX pipeline: push to main -> build -> test -> push images to Docker Hub -> bump tags in Git.
+// Argo CD sees the tag bump and deploys. Jenkins never talks to the cluster.
+pipeline {
+    agent any
+    options {
+        disableConcurrentBuilds()
+        timestamps()
+        buildDiscarder(logRotator(numToKeepStr: '30'))
+    }
+    environment {
+        REGISTRY  = 'docker.io/imnotfound'
+        PLATFORMS = 'linux/amd64,linux/arm64'
+        VALUES    = 'deploy/helm/minix/values.yaml'
+    }
+    stages {
+        // Jenkins' own tag-bump commit triggers the webhook too; don't build it again.
+        stage('Skip bot commit') {
+            steps {
+                script {
+                    env.SKIP = sh(script: 'git log -1 --format=%an', returnStdout: true).trim() == 'minix-ci' ? 'true' : 'false'
+                    env.TAG = "${env.GIT_COMMIT.take(7)}-${env.BUILD_NUMBER}"
+                    if (env.SKIP == 'true') {
+                        currentBuild.result = 'NOT_BUILT'
+                        currentBuild.description = 'tag bump by minix-ci, skipped'
+                    } else {
+                        currentBuild.description = "tag ${env.TAG}"
+                    }
+                }
+            }
+        }
+        stage('Docker Hub login') {
+            when { environment name: 'SKIP', value: 'false' }
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub', usernameVariable: 'DH_USER', passwordVariable: 'DH_TOKEN')]) {
+                    sh 'echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin'
+                }
+            }
+        }
+        stage('Engine image') {
+            when { environment name: 'SKIP', value: 'false' }
+            steps {
+                sh 'docker buildx build --platform "$PLATFORMS" --target runtime -t "$REGISTRY/minix-engine:$TAG" --push app/engine'
+            }
+        }
+        stage('Bump image tags') {
+            when { environment name: 'SKIP', value: 'false' }
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'github-token', usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
+                    sh '''
+                        set -e
+                        for attempt in 1 2 3; do
+                            git fetch -q origin main
+                            git checkout -q -B ci-bump origin/main
+                            sed -i "/^engine:/,/^[a-z]/ s|^    tag: .*|    tag: \\"$TAG\\"|" "$VALUES"
+                            git diff --quiet && { echo "tags already at $TAG"; exit 0; }
+                            git -c user.name=minix-ci -c user.email=minix-ci@users.noreply.github.com \
+                                commit -q -am "deploy: engine $TAG"
+                            if git -c credential.helper= \
+                                   -c credential.helper='!f(){ echo username=$GH_USER; echo password=$GH_TOKEN; }; f' \
+                                   push -q origin HEAD:main; then
+                                exit 0
+                            fi
+                            echo "main moved, retrying ($attempt)"
+                        done
+                        exit 1
+                    '''
+                }
+            }
+        }
+    }
+    post {
+        always { sh 'docker logout >/dev/null 2>&1 || true' }
+    }
+}

@@ -1,0 +1,59 @@
+# Jenkins configuration as code: admin user, credentials and the minix job.
+# ${...} values come from infra/jenkins/.env (never committed; Ansible writes it from the Vault).
+jenkins:
+  systemMessage: "MiniX CI"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: ${JENKINS_ADMIN_PASSWORD}
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+unclassified:
+  location:
+    url: http://localhost:8090/
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - usernamePassword:
+              scope: GLOBAL
+              id: dockerhub
+              username: imnotfound
+              password: ${DOCKERHUB_TOKEN}
+          - usernamePassword:
+              scope: GLOBAL
+              id: github-token
+              username: ImNotFound7
+              password: ${GITHUB_TOKEN}
+
+jobs:
+  - script: |
+      pipelineJob('minix') {
+        properties {
+          githubProjectUrl('https://github.com/ImNotFound7/minix/')
+          pipelineTriggers {
+            triggers {
+              githubPush()
+              pollSCM { scmpoll_spec('H/2 * * * *') }
+            }
+          }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('https://github.com/ImNotFound7/minix.git') }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }
