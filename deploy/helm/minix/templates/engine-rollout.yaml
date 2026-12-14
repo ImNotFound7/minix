@@ -1,0 +1,57 @@
+# Blue-green release with a gate: a new engine version starts behind minix-engine-preview,
+# the trade replay and the p99 latency check run against it, and only if both pass does
+# minix-engine switch to it. A failed check aborts; the old version keeps serving.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: minix-engine
+  labels:
+    {{- include "minix.labels" (list . "minix-engine") | nindent 4 }}
+spec:
+  replicas: {{ .Values.engine.replicas }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      {{- include "minix.selector" "minix-engine" | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "minix.labels" (list . "minix-engine") | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: engine
+          image: "{{ .Values.engine.image.repository }}:{{ .Values.engine.image.tag }}"
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          env:
+            # In the pod template, not a shared ConfigMap: each release carries its own tick
+            # size, so a bad value only ever reaches the preview and gets caught there.
+            - name: MINIX_TICK_SIZE
+              value: {{ .Values.engine.tickSize | quote }}
+          ports:
+            - name: http
+              containerPort: 8081
+          livenessProbe:
+            httpGet: {path: /health/live, port: http}
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /health/ready, port: http}
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.engine.resources | nindent 12 }}
+  strategy:
+    blueGreen:
+      activeService: minix-engine
+      previewService: minix-engine-preview
+      autoPromotionEnabled: true
+      scaleDownDelaySeconds: 30
+      prePromotionAnalysis:
+        templates:
+          - templateName: minix-trade-replay
+          - templateName: minix-latency-p99
+        args:
+          - name: replay-image
+            value: "{{ .Values.replay.image.repository }}:{{ .Values.replay.image.tag }}"
+          - name: p99-seconds
+            value: {{ .Values.engine.gate.p99Seconds | quote }}

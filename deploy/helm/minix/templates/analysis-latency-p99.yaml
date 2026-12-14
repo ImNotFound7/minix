@@ -1,0 +1,22 @@
+# Gate 2: p99 order latency of the preview, from Prometheus, must stay under the limit.
+# Waits for the replay traffic to be scraped (ServiceMonitor every 15 s) before querying.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: minix-latency-p99
+  labels:
+    {{- include "minix.labels" (list . "minix-engine") | nindent 4 }}
+spec:
+  args:
+    - name: p99-seconds
+  metrics:
+    - name: p99-latency
+      initialDelay: 60s
+      count: 1
+      successCondition: {{ "\"len(result) > 0 && result[0] < {{args.p99-seconds}}\"" }}
+      failureLimit: 0
+      provider:
+        prometheus:
+          address: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+          query: |
+            histogram_quantile(0.99, sum(rate(minix_order_latency_seconds_bucket{service="minix-engine-preview"}[3m])) by (le))
