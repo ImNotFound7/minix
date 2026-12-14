@@ -1,0 +1,24 @@
+# Jenkins rewrites the image tags below (docs/interfaces.md, section 5). Keep the key layout.
+engine:
+  image:
+    repository: docker.io/imnotfound/minix-engine
+    tag: "bootstrap"
+  tickSize: "0.01"
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 64Mi}
+    limits: {memory: 256Mi}
+gateway:
+  image:
+    repository: docker.io/imnotfound/minix-gateway
+    tag: "bootstrap"
+web:
+  image:
+    repository: docker.io/imnotfound/minix-web
+    tag: "bootstrap"
+replay:
+  image:
+    repository: docker.io/imnotfound/minix-replay-runner
+    tag: "bootstrap"
+
+imagePullPolicy: IfNotPresent

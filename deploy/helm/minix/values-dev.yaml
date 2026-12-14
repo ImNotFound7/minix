@@ -1,0 +1,5 @@
+# Overrides for one-node Minikube on 8 GB laptops. Argo CD applies this after values.yaml.
+engine:
+  resources:
+    requests: {cpu: 50m, memory: 32Mi}
+    limits: {memory: 128Mi}

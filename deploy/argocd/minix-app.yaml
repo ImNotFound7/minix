@@ -1,0 +1,26 @@
+# Argo CD watches main and syncs the chart. Jenkins only changes image tags in Git;
+# it never talks to the cluster.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: minix
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/ImNotFound7/minix.git
+    targetRevision: main
+    path: deploy/helm/minix
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-dev.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: minix
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
