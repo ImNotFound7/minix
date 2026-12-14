@@ -2,7 +2,7 @@
 engine:
   image:
     repository: docker.io/imnotfound/minix-engine
-    tag: "3076876-5"
+    tag: "f324b41-7"
   tickSize: "0.01"
   replicas: 1
   resources:
