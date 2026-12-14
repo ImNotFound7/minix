@@ -1,0 +1,9 @@
+configs:
+  cm:
+    # GitHub can't reach Argo CD on a laptop, so it polls Git. 30 s keeps the demo snappy.
+    timeout.reconciliation: 30s
+    timeout.reconciliation.jitter: 0s
+dex:
+  enabled: false
+notifications:
+  enabled: false
