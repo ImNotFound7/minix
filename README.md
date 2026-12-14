@@ -13,7 +13,7 @@ CSE 816 Software Production Engineering capstone.
 | engine | C++17, CMake, cpp-httplib, nlohmann/json | `app/engine/` |
 | gateway | Java 17, Spring Boot 3, PostgreSQL | `app/gateway/` |
 | web-ui | Static HTML/JS on nginx | `app/web-ui/` |
-| replay-runner | Python 3.12 | `tools/replay-runner/` |
+| replay-runner | Python 3.12 (standard library) | `app/replay/` |
 
 The engine and gateway contract (endpoints, JSON, metric names, Kubernetes names) is in
 [`docs/interfaces.md`](docs/interfaces.md).
@@ -21,11 +21,29 @@ The engine and gateway contract (endpoints, JSON, metric names, Kubernetes names
 ## Delivery path
 
 ```
-git push → Jenkins (test, build, push, scan, bump tag in Git)
-         → Argo CD syncs the Helm chart to Minikube
-         → Argo Rollouts runs the release gate (trade replay + p99 latency)
-         → promote, or abort and keep the old version
+git push ─webhook─▶ Jenkins: engine tests (GoogleTest) + gateway tests (JUnit)
+                    → multi-arch images to Docker Hub (engine, gateway, web, replay-runner)
+                    → minix-ci commits the new tags to deploy/helm/minix/values.yaml
+         Argo CD ◀─ polls Git every 30 s, syncs the Helm chart to Minikube
+         Argo Rollouts: new engine starts behind minix-engine-preview
+                    → gate 1: trade replay Job (286 golden trades must match exactly)
+                    → gate 2: Prometheus p99 order latency of the preview < 50 ms
+                    → both pass: promote (blue-green switch); any fails: abort, old version keeps serving
+Pod logs ─Filebeat─▶ Logstash ─▶ Elasticsearch ─▶ Kibana "MiniX overview"
+Metrics ─ServiceMonitors─▶ Prometheus ─▶ Grafana "MiniX overview", HPA on the gateway
 ```
+
+| Tool | Role |
+|---|---|
+| Git + GitHub | Source, PR review (CODEOWNERS), webhook to Jenkins |
+| Jenkins (docker compose, configuration as code) | CI: tests, images, tag bump |
+| Docker + Docker Compose | Images; Jenkins and ELK run from compose files |
+| Ansible (roles + Ansible Vault) | Builds the whole platform; secrets only in the encrypted vault |
+| Kubernetes (Minikube) + Helm | Runs the app; gateway HPA 1–3 replicas |
+| Argo CD | GitOps deploy: the cluster follows Git, Jenkins never touches the cluster |
+| Argo Rollouts | Blue-green engine releases with the release gate |
+| ELK + Filebeat | Application logs, Kibana dashboard |
+| Prometheus + Grafana | Metrics, the p99 gate query, HPA and latency dashboard |
 
 ## Ports
 
@@ -39,6 +57,7 @@ Use these locally so nobody collides.
 | web UI | 8082 |
 | Grafana | 3000 |
 | Argo CD | 8443 |
+| Kibana | 5601 |
 
 ## Setup
 
@@ -65,3 +84,29 @@ Use these locally so nobody collides.
 writes GoogleTest XML to `app/engine/build/test-results/`, builds `minix-engine:dev` and checks that
 it starts. Measured on the Apple Silicon demo Mac (cold cache): native arm64 about 80 s,
 emulated amd64 about 90 s, so multi-arch builds stay enabled.
+
+## Run everything
+
+```bash
+ansible-galaxy collection install -r infra/ansible/requirements.yml
+cd infra/ansible && ansible-playbook site.yml --ask-vault-pass   # cluster, Argo, monitoring, secrets, Jenkins, ELK
+cd ../.. && ./scripts/forward.sh                                  # localhost ports above
+./scripts/tunnel.sh                                               # GitHub webhook -> local Jenkins
+```
+
+Secrets (DB password, Jenkins admin, Docker Hub and GitHub tokens, Grafana admin) live only in
+`infra/ansible/group_vars/all/vault.yml`, encrypted with `ansible-vault` (template:
+`infra/ansible/vault.example.yml`). Ansible writes the `minix-db` Secret and `infra/jenkins/.env` from it.
+
+## Demo
+
+1. **Push → live:** change something visible (e.g. the subtitle in `app/web-ui/index.html`), merge
+   to `main`. Jenkins builds and pushes, Argo CD deploys, the release gate passes. Refresh
+   http://localhost:8082: the header shows the new build tag.
+2. **Release gate stops a bad release:** `./scripts/demo-badconfig.sh`, then
+   `kubectl -n minix get rollout minix-engine -w`. The replay gets different trades, the analysis
+   fails, the rollout aborts, and the web UI keeps trading on the old engine.
+   `./scripts/demo-badconfig.sh revert` restores it.
+3. **HPA:** `./scripts/load-gateway.sh` and `kubectl -n minix get hpa minix-gateway -w` (1 → 3).
+4. **Logs:** Kibana → Dashboards → *MiniX overview* (orders, trades, rejects, per service).
+5. **Metrics:** Grafana → *MiniX overview* (p99 active vs preview, HPA replicas).
