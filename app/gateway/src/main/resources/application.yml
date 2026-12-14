@@ -9,6 +9,9 @@ spring:
     name: minix-gateway
   datasource:
     url: jdbc:postgresql://localhost:5432/minix
+  jackson:
+    generator:
+      write-bigdecimal-as-plain: true   # prices as 101.25, never 1.0125E+2
   jpa:
     open-in-view: false
     hibernate:
@@ -18,5 +21,29 @@ spring:
         jdbc:
           time_zone: UTC
 
+# One JSON object per line for Filebeat -> Logstash -> Kibana.
+# Key-value pairs from the code (event, order_id, ...) become top-level fields.
+logging:
+  structured:
+    format:
+      console: logstash
+    json:
+      add:
+        service: gateway
+
 minix:
   engine-url: http://localhost:8081   # MINIX_ENGINE_URL in the cluster
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true             # /actuator/health/liveness and /readiness
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
