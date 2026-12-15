@@ -1,6 +1,6 @@
 # 6. Logging and monitoring (Navish)
 
-## ELK (rubric item 3)
+## ELK
 
 - **Elasticsearch, Logstash, Kibana 8.19.26** run from `infra/elk/docker-compose.yml` on the host,
   keeping ~2 GB off Minikube.

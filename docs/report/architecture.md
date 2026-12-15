@@ -43,11 +43,11 @@ Argo CD (polls Git) ─▶ Helm chart on Minikube ─▶ Argo Rollouts blue-gree
 Jenkins never holds cluster credentials: it only writes Git. Argo CD makes the cluster match Git
 (GitOps), so every deployment is a reviewed, revertible commit.
 
-## Tool choices (rubric "equivalent tools, justified")
+## Tool choices
 
-| Rubric item | Used | Why |
+| Need | Used | Why |
 |---|---|---|
 | Deploy step | Argo CD | Pull-based GitOps: no cluster credentials in CI, drift is self-healed, rollback = `git revert` |
-| Live patching | Argo Rollouts blue-green | Zero-downtime switch, and a place to run checks *before* traffic moves |
+| Live patching | Argo Rollouts blue-green | Switch without interrupting requests, and a place to run checks *before* traffic moves |
 | Monitoring | Prometheus + Grafana (in addition to ELK) | ELK is for logs; the release gate needs a metrics query (p99) |
-| Vault | Ansible Vault | Rubric: "tools like Vault". Encrypted in Git, used directly by the playbooks |
+| Secure storage | Ansible Vault | Encrypted in Git, used directly by the playbooks |

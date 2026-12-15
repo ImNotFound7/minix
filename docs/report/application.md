@@ -34,7 +34,7 @@ proxies `/api/` to `minix-gateway:8080`.
   the last trade price. Fills are matched by the page's client order ids from both the order response
   and the trade list, so a resting order filled later by someone else is counted.
 - **Header:** last, best bid/ask, spread, volume, and the build tag from `version.txt`, which Jenkins
-  writes into the image, so after a push a browser refresh visibly shows the new release (rubric item 2).
+  writes into the image, so after a push a browser refresh visibly shows the new release.
 
 There are no user accounts on purpose (the focus is delivery); "Your orders" and P&L live in the page
 and reset on reload.
