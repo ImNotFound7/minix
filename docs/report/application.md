@@ -22,7 +22,27 @@ Spring Boot 3.5 on Java 17. It is the only public API (`/api/v1`); the engine is
 
 ## Web UI (`app/web-ui`)
 
-One static page on nginx-unprivileged: order form, live order book (top 10 per side) and recent
-trades, refreshed every 2 s. nginx proxies `/api/` to `minix-gateway:8080`. The header shows the
-build tag from `version.txt`, which Jenkins writes into the image, so after a push a browser
-refresh visibly shows the new release (rubric item 2).
+One static page on nginx-unprivileged, laid out as a trading desk and refreshed every 2 s. nginx
+proxies `/api/` to `minix-gateway:8080`.
+
+- **Order ticket:** Buy/Sell, limit price (follows the last trade until edited), quantity, order value.
+- **Depth ladder:** asks above, bids below, last price in the middle; depth bars per level; clicking
+  a price loads it into the ticket.
+- **Trade tape:** newest first with up/down ticks.
+- **Your orders:** status (open, partly filled, filled, cancelled) and Cancel.
+- **Profit and loss:** bought, sold, shares held, cash in minus cash out, and total profit valued at
+  the last trade price. Fills are matched by the page's client order ids from both the order response
+  and the trade list, so a resting order filled later by someone else is counted.
+- **Header:** last, best bid/ask, spread, volume, and the build tag from `version.txt`, which Jenkins
+  writes into the image, so after a push a browser refresh visibly shows the new release (rubric item 2).
+
+There are no user accounts on purpose (the focus is delivery); "Your orders" and P&L live in the page
+and reset on reload.
+
+## Market simulator (`scripts/market-sim.py`, demo only)
+
+A trade needs a buyer and a seller, so the simulator plays the other traders through the gateway:
+a hidden fair value (random walk with news jumps), a market maker quoting five levels a side and
+skewing against its inventory, informed / momentum / noise takers (immediate-or-cancel, mostly small
+orders with a heavy tail), and patient limit orders that expire after 20-90 s. Ctrl-C cancels its
+resting orders. It is not deployed and does not affect the pipeline.
