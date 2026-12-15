@@ -106,5 +106,35 @@ pipeline {
     }
     post {
         always { sh 'docker logout >/dev/null 2>&1 || true' }
+        // Skipped bot builds are NOT_BUILT, so they send no mail.
+        success {
+            emailext to: '$DEFAULT_RECIPIENTS', mimeType: 'text/plain',
+                subject: "MiniX build #${env.BUILD_NUMBER} SUCCESS (${env.TAG})",
+                body: """Build #${env.BUILD_NUMBER} passed and pushed its images.
+
+Commit: ${env.GIT_COMMIT}
+Tests:  \${TEST_COUNTS, var="pass"} passed, \${TEST_COUNTS, var="fail"} failed
+Images: ${env.REGISTRY}/minix-{engine,gateway,web,replay-runner}:${env.TAG}
+Argo CD deploys the new tags within about 30 s.
+
+Console: ${env.BUILD_URL}console
+"""
+        }
+        failure {
+            emailext to: '$DEFAULT_RECIPIENTS', mimeType: 'text/plain',
+                subject: "MiniX build #${env.BUILD_NUMBER} FAILED",
+                body: """Build #${env.BUILD_NUMBER} failed. Nothing was pushed or deployed.
+
+Commit: ${env.GIT_COMMIT}
+
+Failed tests:
+\${FAILED_TESTS, showStack=false, showMessage=true}
+
+Last 60 log lines:
+\${BUILD_LOG, maxLines=60}
+
+Console: ${env.BUILD_URL}console
+"""
+        }
     }
 }

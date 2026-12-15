@@ -16,6 +16,16 @@ jenkins:
 unclassified:
   location:
     url: http://localhost:8090/
+    adminAddress: "MiniX CI <${SMTP_USER}>"
+  # Build result mails (Jenkinsfile post { success / failure }). Gmail by default;
+  # SMTP_USER / SMTP_PASSWORD (a Gmail app password) and NOTIFY_TO come from the Vault.
+  email-ext:
+    mailAccount:
+      smtpHost: ${SMTP_HOST:-smtp.gmail.com}
+      smtpPort: "${SMTP_PORT:-465}"
+      useSsl: ${SMTP_SSL:-true}
+      credentialsId: smtp
+    defaultRecipients: ${NOTIFY_TO}
 
 credentials:
   system:
@@ -31,6 +41,11 @@ credentials:
               id: github-token
               username: ImNotFound7
               password: ${GITHUB_TOKEN}
+          - usernamePassword:
+              scope: GLOBAL
+              id: smtp
+              username: ${SMTP_USER}
+              password: ${SMTP_PASSWORD}
 
 jobs:
   - script: |

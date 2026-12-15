@@ -18,8 +18,8 @@
 
 - name: Vault secrets are set
   ansible.builtin.assert:
-    that: lookup("vars", item) | length > 0
+    that: lookup("vars", item, default="") | length > 0
     fail_msg: "{{ item }} is empty: create group_vars/all/vault.yml with ansible-vault (see vault.example.yml)"
     quiet: true
   loop: [vault_db_password, vault_jenkins_admin_password, vault_dockerhub_token, vault_github_token,
-         vault_grafana_admin_password]
+         vault_grafana_admin_password, vault_smtp_user, vault_smtp_password]
