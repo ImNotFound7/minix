@@ -2,7 +2,7 @@
 engine:
   image:
     repository: docker.io/imnotfound/minix-engine
-    tag: "e088d77-45"
+    tag: "0bfbbbe-46"
   tickSize: "0.01"
   gate:
     p99Seconds: "0.05"   # release gate: preview p99 order latency must be below this
@@ -13,7 +13,7 @@ engine:
 gateway:
   image:
     repository: docker.io/imnotfound/minix-gateway
-    tag: "e088d77-45"
+    tag: "0bfbbbe-46"
   resources:
     requests: {cpu: 250m, memory: 384Mi}
     limits: {memory: 768Mi}
@@ -24,14 +24,14 @@ gateway:
 web:
   image:
     repository: docker.io/imnotfound/minix-web
-    tag: "e088d77-45"
+    tag: "0bfbbbe-46"
   resources:
     requests: {cpu: 20m, memory: 32Mi}
     limits: {memory: 64Mi}
 replay:
   image:
     repository: docker.io/imnotfound/minix-replay-runner
-    tag: "e088d77-45"
+    tag: "0bfbbbe-46"
 
 postgres:
   image: postgres:16
