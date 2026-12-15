@@ -8,6 +8,8 @@ let symbol = "MINX";
 let seenTrades = new Set();
 let firstLoad = true;
 const myOrders = []; // orders placed from this page, newest first
+const myFills = new Map(); // fills of my orders, keyed per trade and side
+let lastPrice = null;
 let priceTouched = false; // until the user sets a price, the ticket follows the last trade
 
 function el(tag, className, text) {
@@ -74,20 +76,14 @@ $("order-form").addEventListener("submit", async (event) => {
       }),
     });
     const filled = o.qty - o.remaining;
-    // A fill against one of my own resting orders lowers that order's open quantity too.
-    for (const f of o.fills) {
-      const other = myOrders.find((m) => m.orderId === (o.side === "BUY" ? f.sellOrderId : f.buyOrderId));
-      if (other && other.status === "OPEN") {
-        other.remaining = Math.max(0, other.remaining - f.qty);
-        if (other.remaining === 0) other.status = "FILLED";
-      }
-    }
-    myOrders.unshift({ orderId: o.orderId, side: o.side, price: o.price, qty: o.qty, remaining: o.remaining, status: o.status, symbol: o.symbol });
+    myOrders.unshift({ orderId: o.orderId, clientOrderId: o.clientOrderId, side: o.side, price: o.price, qty: o.qty, remaining: o.qty, status: "OPEN", symbol: o.symbol });
+    o.fills.forEach(recordFill);
     const verb = o.side === "BUY" ? "Bought" : "Sold";
     if (o.status === "FILLED") showResult(`${verb} ${fmtQty(o.qty)} ${o.symbol} at up to ${fmtPrice(o.price)}.`, true);
     else if (filled > 0) showResult(`${verb} ${fmtQty(filled)} now; ${fmtQty(o.remaining)} wait in the book at ${fmtPrice(o.price)}.`, true);
     else showResult(`Order ${o.orderId} is in the book at ${fmtPrice(o.price)}, waiting for a match.`, true);
     renderMyOrders();
+    renderPnl();
   } catch (e) {
     showResult("Order rejected: " + e.message, false);
   } finally {
@@ -96,7 +92,54 @@ $("order-form").addEventListener("submit", async (event) => {
   refresh();
 });
 
-// ---------- your orders ----------
+// ---------- your orders and profit ----------
+// A trade is mine when its buy or sell client order id is one this page sent.
+// Fills come from the order response and from the trade list, so orders that
+// rest in the book and fill later are counted too.
+// ponytail: memory only, so a page reload forgets them; add a trader id on the server to keep them.
+function recordFill(t) {
+  let changed = false;
+  for (const [side, id] of [["BUY", t.buyClientOrderId], ["SELL", t.sellClientOrderId]]) {
+    const o = myOrders.find((m) => m.clientOrderId === id);
+    const key = `${t.tradeId}|${t.buyClientOrderId}|${t.sellClientOrderId}|${side}`;
+    if (!o || myFills.has(key)) continue;
+    myFills.set(key, { symbol: t.symbol, side, price: Number(t.price), qty: t.qty });
+    if (o.status === "OPEN") {
+      o.remaining = Math.max(0, o.remaining - t.qty);
+      if (o.remaining === 0) o.status = "FILLED";
+    }
+    changed = true;
+  }
+  return changed;
+}
+
+function renderPnl() {
+  let boughtQty = 0, boughtValue = 0, soldQty = 0, soldValue = 0;
+  for (const f of myFills.values()) {
+    if (f.symbol !== symbol) continue;
+    if (f.side === "BUY") { boughtQty += f.qty; boughtValue += f.qty * f.price; }
+    else { soldQty += f.qty; soldValue += f.qty * f.price; }
+  }
+  const position = boughtQty - soldQty;
+  const avg = (value, qty) => (qty ? ` at ${fmtPrice(value / qty)} avg` : "");
+  $("pnl-bought").textContent = `${fmtQty(boughtQty)}${avg(boughtValue, boughtQty)}`;
+  $("pnl-sold").textContent = `${fmtQty(soldQty)}${avg(soldValue, soldQty)}`;
+  $("pnl-position").textContent = (position > 0 ? "+" : "") + fmtQty(position) + " shares";
+  $("pnl-cash").textContent = fmtMoney(soldValue - boughtValue);
+
+  const pnl = $("pnl-total");
+  if (!myFills.size || (position !== 0 && lastPrice === null)) {
+    pnl.textContent = "–";
+    pnl.className = "";
+    return;
+  }
+  // Total profit = cash from sales - cash paid for buys + shares still held at the last price.
+  const total = soldValue - boughtValue + position * (lastPrice ?? 0);
+  const rounded = Math.round(total * 100) / 100;
+  pnl.textContent = (rounded > 0 ? "+" : "") + fmtMoney(rounded);
+  pnl.className = rounded > 0 ? "bid-ink" : rounded < 0 ? "ask-ink" : "";
+}
+
 function orderState(o) {
   if (o.status === "FILLED") return "Filled";
   if (o.status === "CANCELLED") return o.note || "Cancelled";
@@ -189,9 +232,12 @@ function renderTrades(trades) {
     return tr;
   }));
   seenTrades = new Set(ticks.map((x) => x.key));
+  if (trades.map(recordFill).some(Boolean)) renderMyOrders();
   $("trades-empty").hidden = trades.length > 0;
 
   const last = ticks[ticks.length - 1];
+  lastPrice = last ? Number(last.t.price) : null;
+  renderPnl();
   const volume = trades.reduce((sum, t) => sum + t.qty, 0);
   $("stat-volume").textContent = trades.length ? fmtQty(volume) : "–";
   $("stat-last").textContent = last ? fmtPrice(last.t.price) : "–";
@@ -234,7 +280,9 @@ function switchSymbol() {
   priceTouched = false;
   seenTrades = new Set();
   firstLoad = true;
+  lastPrice = null;
   updateTicket();
+  renderPnl();
   refresh();
 }
 $("symbol").addEventListener("change", switchSymbol);
