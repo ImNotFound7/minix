@@ -34,8 +34,10 @@
     release_namespace: monitoring
     create_namespace: true
     values_files: ["{{ role_path }}/files/kube-prometheus-values.yaml"]
-    set_values:
-      - value: "grafana.adminPassword={{ grafana_admin_password }}"
+    # values, not --set: a password with spaces or commas would break the helm command line
+    release_values:
+      grafana:
+        adminPassword: "{{ grafana_admin_password }}"
     wait: true
     wait_timeout: 10m
   no_log: true
