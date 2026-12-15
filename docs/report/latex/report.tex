@@ -181,7 +181,7 @@ Jenkins never holds cluster credentials: it only writes to Git. Argo CD makes th
 Deploy step & Argo CD & Pull-based GitOps: no cluster credentials in CI, drift is self-healed, rollback is \texttt{git revert} \\
 Live patching & Argo Rollouts (blue-green) & Switch without interrupting requests, and a place to run checks \emph{before} traffic moves \\
 Monitoring & Prometheus + Grafana, alongside ELK & ELK is for logs; the release gate and the HPA need metrics \\
-Secure storage & Ansible Vault & ``Tools like Vault'': encrypted in Git and used directly by the playbooks \\
+Secure storage & Ansible Vault & Encrypted in Git and used directly by the playbooks \\
 Webhook to a laptop & cloudflared tunnel & Gives GitHub a public HTTPS URL for the laptop's Jenkins \\
 \bottomrule
 \end{tabularx}
