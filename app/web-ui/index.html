@@ -7,54 +7,98 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <h1>MiniX <span class="sub">mock stock exchange</span></h1>
-    <label class="symbol">Symbol
-      <input id="symbol" value="MINX" maxlength="32" pattern="[A-Z0-9-]{1,32}" aria-label="Symbol">
+  <header class="bar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><i></i><i></i></span>
+      <span class="name">MiniX</span>
+      <span class="tagline">Mock stock exchange</span>
+    </div>
+
+    <label class="symbol">
+      <span>Symbol</span>
+      <input id="symbol" value="MINX" maxlength="32" autocomplete="off" spellcheck="false"
+             aria-describedby="symbol-help">
     </label>
-    <span class="build">build <span id="version">dev</span></span>
-    <span id="status" class="status" role="status">connecting…</span>
+    <span id="symbol-help" class="visually-hidden">Letters, digits and dashes. Press Enter to switch.</span>
+
+    <dl class="stats">
+      <div><dt>Last</dt><dd id="stat-last">–</dd></div>
+      <div><dt>Best bid</dt><dd id="stat-bid" class="bid-ink">–</dd></div>
+      <div><dt>Best ask</dt><dd id="stat-ask" class="ask-ink">–</dd></div>
+      <div><dt>Spread</dt><dd id="stat-spread">–</dd></div>
+      <div><dt>Volume</dt><dd id="stat-volume" title="Shares traded in the last 50 trades">–</dd></div>
+    </dl>
+
+    <div class="meta">
+      <span class="build" title="Image tag of the running web UI. It changes after every deploy.">
+        Build <b id="version">dev</b>
+      </span>
+      <span id="status" class="status" role="status">Connecting</span>
+    </div>
   </header>
 
-  <main>
-    <section class="card">
-      <h2>Place order</h2>
-      <form id="order-form">
-        <div class="sides" role="radiogroup" aria-label="Side">
-          <label><input type="radio" name="side" value="BUY" checked> Buy</label>
-          <label><input type="radio" name="side" value="SELL"> Sell</label>
-        </div>
-        <label>Price <input name="price" type="number" step="0.01" min="0.01" value="100.00" required></label>
-        <label>Quantity <input name="qty" type="number" step="1" min="1" max="1000000" value="10" required></label>
-        <button type="submit">Submit</button>
+  <main class="desk">
+    <section class="ticket" aria-labelledby="ticket-title">
+      <h2 id="ticket-title">New order</h2>
+      <form id="order-form" novalidate>
+        <fieldset class="side-toggle">
+          <legend class="visually-hidden">Side</legend>
+          <label class="buy"><input type="radio" name="side" value="BUY" checked><span>Buy</span></label>
+          <label class="sell"><input type="radio" name="side" value="SELL"><span>Sell</span></label>
+        </fieldset>
+
+        <label class="field">
+          <span>Limit price</span>
+          <input id="price" name="price" type="number" inputmode="decimal" step="0.01" min="0.01" value="100.00" required>
+        </label>
+        <label class="field">
+          <span>Quantity</span>
+          <input id="qty" name="qty" type="number" inputmode="numeric" step="1" min="1" max="1000000" value="10" required>
+        </label>
+
+        <p class="value">Order value <b id="order-value">1,000.00</b></p>
+        <button id="submit" type="submit" class="submit buy">Buy 10 MINX at 100.00</button>
       </form>
       <p id="result" class="result" aria-live="polite"></p>
+
+      <h2 class="orders-title">Your orders</h2>
+      <ul id="my-orders" class="my-orders">
+        <li class="empty">Orders you place here are listed so you can cancel them.</li>
+      </ul>
     </section>
 
-    <section class="card">
-      <h2>Order book</h2>
-      <div class="book">
-        <table>
-          <caption>Bids</caption>
-          <thead><tr><th>Price</th><th>Qty</th><th>Orders</th></tr></thead>
-          <tbody id="bids" class="bid"></tbody>
-        </table>
-        <table>
-          <caption>Asks</caption>
-          <thead><tr><th>Price</th><th>Qty</th><th>Orders</th></tr></thead>
-          <tbody id="asks" class="ask"></tbody>
-        </table>
+    <section class="book" aria-labelledby="book-title">
+      <div class="section-head">
+        <h2 id="book-title">Order book</h2>
+        <span class="hint">Click a price to use it</span>
       </div>
+      <div class="ladder-head" aria-hidden="true"><span>Price</span><span>Quantity</span><span>Orders</span></div>
+      <div id="asks" class="ladder asks" aria-label="Asks, highest first"></div>
+      <div class="mid">
+        <span id="mid-last" class="mid-last">–</span>
+        <span id="mid-note" class="mid-note">No trades yet</span>
+      </div>
+      <div id="bids" class="ladder bids" aria-label="Bids, highest first"></div>
     </section>
 
-    <section class="card wide">
-      <h2>Recent trades</h2>
+    <section class="tape" aria-labelledby="tape-title">
+      <div class="section-head">
+        <h2 id="tape-title">Trades</h2>
+        <span class="hint">Newest first, UTC</span>
+      </div>
+      <div class="tape-scroll">
       <table>
-        <thead><tr><th>Time (UTC)</th><th>Trade</th><th>Price</th><th>Qty</th><th>Buy order</th><th>Sell order</th></tr></thead>
+        <thead><tr><th scope="col">Time</th><th scope="col">Price</th><th scope="col">Quantity</th></tr></thead>
         <tbody id="trades"></tbody>
       </table>
+      </div>
+      <p id="trades-empty" class="empty">No trades for this symbol yet. A buy and a sell at the same price will trade.</p>
     </section>
   </main>
+
+  <footer class="foot">
+    Prices update every 2 seconds. Orders go to the MiniX matching engine through the gateway API.
+  </footer>
 
   <script src="app.js"></script>
 </body>
