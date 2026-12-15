@@ -12,6 +12,14 @@
 \usepackage{caption}
 \usepackage{tikz}
 \usetikzlibrary{positioning, arrows.meta, fit}
+\usepackage{microtype}
+\usepackage[document]{ragged2e}
+\usepackage[skip=5pt plus 1pt, indent=0pt]{parskip}
+\setlength{\RaggedRightRightskip}{0pt plus 6em}
+\setlength{\emergencystretch}{2em}
+\usepackage{tocloft}
+\setlength{\cftbeforesecskip}{3pt}
+\tocloftpagestyle{fancy}
 \usepackage[hidelinks]{hyperref}
 
 % Page Geometry (same as previous IIIT-B assignments)
@@ -33,18 +41,19 @@
 \setlist{itemsep=1pt, topsep=3pt}
 \renewcommand{\arraystretch}{1.25}
 
-\title{\Huge\textbf{MiniX} \\
-    \vspace{6pt}
-    \Large\textbf{A mock stock exchange whose releases check themselves}\\
-    \vspace{6pt}
-    \large Final Project Report \quad$\cdot$\quad CSE 816: Software Production Engineering\\
-    \normalsize Domain: Finance}
-\date{December 2026}
+
 
 \begin{document}
-
-\maketitle
 \thispagestyle{fancy}
+
+\vspace*{10pt}
+\begin{center}
+{\Huge\textbf{MiniX}}\\[8pt]
+{\Large\textbf{A mock stock exchange whose releases check themselves}}\\[8pt]
+{\large Final Project Report \quad$\cdot$\quad CSE 816: Software Production Engineering}\\[4pt]
+Domain: Finance \quad$\cdot$\quad December 2026
+\end{center}
+\vspace{6pt}
 
 \begin{center}
 \begin{tabular}{lll}
@@ -63,22 +72,7 @@ Navish & IMT2023060 & Nishu1508 \\
 \end{center}
 
 \vspace{10pt}
-\section*{Abstract}
-MiniX is a mock stock exchange built to demonstrate a complete DevOps framework that automates the
-software development life cycle. A push to GitHub triggers Jenkins, which runs the automated tests,
-builds multi-architecture Docker images, publishes them to Docker Hub and records the release in Git.
-Argo CD deploys the release to Kubernetes, where Argo Rollouts switches traffic without interrupting requests. Ansible
-builds the whole platform from one command, with every secret stored in Ansible Vault. The gateway scales
-with a Horizontal Pod Autoscaler, all application logs flow into the ELK stack and a Kibana dashboard,
-and every build sends a success or failure email.
-
-Our innovation targets the finance domain directly: a new matching-engine release is promoted only after
-it proves, on a fixed stream of orders, that it produces exactly the expected trades and stays fast. A
-release that would change trading results is stopped automatically, while users keep trading on the
-previous version.
-
-\newpage
-\tableofcontents
+{\setlength{\parskip}{0pt}\tableofcontents}
 \newpage
 
 % ---------------------------------------------------------------------------
@@ -439,7 +433,6 @@ Web UI \texttt{localhost:8082} $\cdot$ Jenkins \texttt{:8090} $\cdot$ Kibana \te
 \bottomrule
 \end{tabularx}
 \end{table}
-Every code change went through a reviewed pull request (apart from the two demo commits); the full history is on GitHub.
 
 % ---------------------------------------------------------------------------
 \section{Conclusion and future work}
