@@ -110,3 +110,5 @@ Secrets (DB password, Jenkins admin, Docker Hub and GitHub tokens, Grafana admin
 3. **HPA:** `./scripts/load-gateway.sh` and `kubectl -n minix get hpa minix-gateway -w` (1 → 3).
 4. **Logs:** Kibana → Dashboards → *MiniX overview* (orders, trades, rejects, per service).
 5. **Metrics:** Grafana → *MiniX overview* (p99 active vs preview, HPA replicas).
+6. **Build mails:** `./scripts/demo-failbuild.sh` pushes a failing engine test: the build fails and
+   a FAILED mail lists the test and its error. `./scripts/demo-failbuild.sh revert` fixes it: SUCCESS mail.
