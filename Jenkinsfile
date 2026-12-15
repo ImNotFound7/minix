@@ -14,17 +14,19 @@ pipeline {
     }
     stages {
         // Jenkins' own tag-bump commit triggers the webhook too; don't build it again.
-        // Skip only if EVERY commit since the last real build is minix-ci's (or says [skip ci],
-        // e.g. a config-only demo change Argo CD deploys by itself): a bump can land on top of
-        // a teammate's merge, and that merge must still be built.
+        // The newest bump ("deploy: images <sha7>-<build>") names the commit it built. Skip only if
+        // EVERY commit after that one is minix-ci's (or says [skip ci], e.g. a config-only demo
+        // change Argo CD deploys by itself): a bump can land on top of a teammate's merge, and that
+        // merge must still be built. Not based on the last *successful* build, so a failure after
+        // the bump can't start a build loop.
         stage('Skip bot commit') {
             steps {
                 script {
                     env.SKIP = sh(returnStdout: true, script: '''
-                        prev="${GIT_PREVIOUS_SUCCESSFUL_COMMIT:-}"
-                        if [ -z "$prev" ] || ! git cat-file -e "$prev^{commit}" 2>/dev/null; then echo false; exit; fi
-                        total=$(git rev-list --count "$prev..HEAD")
-                        humans=$(git log --format='%an|%s' "$prev..HEAD" | grep -v -e '^minix-ci|' -e '\\[skip ci\\]' | grep -c . || true)
+                        built=$(git log -1 --author='^minix-ci' --format=%s HEAD | sed -n 's/^deploy: images \\([0-9a-f]\\{7\\}\\)-.*/\\1/p')
+                        if [ -z "$built" ] || ! git merge-base --is-ancestor "$built" HEAD 2>/dev/null; then echo false; exit; fi
+                        total=$(git rev-list --count "$built..HEAD")
+                        humans=$(git log --format='%an|%s' "$built..HEAD" | grep -v -e '^minix-ci|' -e '\\[skip ci\\]' | grep -c . || true)
                         if [ "$total" -gt 0 ] && [ "$humans" -eq 0 ]; then echo true; else echo false; fi
                     ''').trim()
                     env.TAG = "${env.GIT_COMMIT.take(7)}-${env.BUILD_NUMBER}"
@@ -107,7 +109,8 @@ pipeline {
     post {
         always { sh 'docker logout >/dev/null 2>&1 || true' }
         // Skipped bot builds are NOT_BUILT, so they send no mail.
-        success {
+        // A mail problem (SMTP down, plugin missing) must never change the build result.
+        success { script { try {
             emailext to: '$DEFAULT_RECIPIENTS', mimeType: 'text/plain',
                 subject: "MiniX build #${env.BUILD_NUMBER} SUCCESS (${env.TAG})",
                 body: """Build #${env.BUILD_NUMBER} passed and pushed its images.
@@ -119,8 +122,8 @@ Argo CD deploys the new tags within about 30 s.
 
 Console: ${env.BUILD_URL}console
 """
-        }
-        failure {
+        } catch (Throwable e) { echo "build mail not sent: ${e}" } } }
+        failure { script { try {
             emailext to: '$DEFAULT_RECIPIENTS', mimeType: 'text/plain',
                 subject: "MiniX build #${env.BUILD_NUMBER} FAILED",
                 body: """Build #${env.BUILD_NUMBER} failed. Nothing was pushed or deployed.
@@ -135,6 +138,6 @@ Last 60 log lines:
 
 Console: ${env.BUILD_URL}console
 """
-        }
+        } catch (Throwable e) { echo "build mail not sent: ${e}" } } }
     }
 }
