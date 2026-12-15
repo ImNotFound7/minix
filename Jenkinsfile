@@ -126,7 +126,8 @@ Console: ${env.BUILD_URL}console
         failure { script { try {
             emailext to: '$DEFAULT_RECIPIENTS', mimeType: 'text/plain',
                 subject: "MiniX build #${env.BUILD_NUMBER} FAILED",
-                body: """Build #${env.BUILD_NUMBER} failed. Nothing was pushed or deployed.
+                body: """Build #${env.BUILD_NUMBER} failed. Nothing was deployed: the image tags in Git were not changed.
+Images may have reached Docker Hub if a stage after the push failed; they are not used.
 
 Commit: ${env.GIT_COMMIT}
 

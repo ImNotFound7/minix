@@ -21,5 +21,9 @@ kubectl -n minix run minix-load --image=busybox:1.36 --restart=Never --quiet -- 
   done
   sleep $secs"
 echo "load running for ${secs}s with ${par} parallel clients. Watch: kubectl -n minix get hpa minix-gateway -w"
-kubectl -n minix wait --for=jsonpath='{.status.phase}'=Succeeded pod/minix-load --timeout=$((secs + 60))s >/dev/null || true
+if ! kubectl -n minix wait --for=jsonpath='{.status.phase}'=Succeeded pod/minix-load --timeout=$((secs + 60))s >/dev/null; then
+    phase=$(kubectl -n minix get pod minix-load -o jsonpath='{.status.phase}' 2>/dev/null || echo missing)
+    echo "load pod did not finish cleanly (phase: $phase)" >&2
+    exit 1
+fi
 echo "load finished; the HPA scales back down after about a minute"

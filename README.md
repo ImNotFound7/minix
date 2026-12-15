@@ -64,7 +64,7 @@ Use these locally so nobody collides.
 
 ## Setup
 
-- **macOS:** Docker Desktop with at least 8 GB memory; tools from Homebrew.
+- **macOS:** Docker Desktop with at least 10 GB memory (Ansible preflight checks this); tools from Homebrew.
 - **Windows:** work only inside WSL2 Ubuntu. Clone into `~/code/minix`, never under `/mnt/c/`.
   Docker Desktop with the WSL2 backend; `%UserProfile%\.wslconfig` with `memory=10GB` and
   `processors=6`, then `wsl --shutdown`.
@@ -118,3 +118,8 @@ Secrets (DB password, Jenkins admin, Docker Hub and GitHub tokens, Grafana admin
 7. **Live market:** `./scripts/market-sim.py` runs simulated traders on MINX (a market maker,
    informed, momentum and noise takers, patient limit orders) so the web UI shows a moving book.
    Ctrl-C cancels its resting orders.
+
+Demos 2 and 6 push one commit straight to `main` so they finish in a few minutes. That needs a
+repo admin (branch protection does not apply to admins here); anyone else can open the same change
+as a PR. Each engine release starts with an empty book: resting orders live in the engine's memory
+and are not carried over (see the report's known limitations).
