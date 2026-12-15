@@ -6,6 +6,9 @@ under a limit. Otherwise the old version keeps serving.
 
 CSE 816 Software Production Engineering capstone.
 
+**Final report:** [docs/MiniX_Final_Report.pdf](docs/MiniX_Final_Report.pdf)
+(LaTeX source in `docs/report/latex`, build with `tectonic report.tex`).
+
 ## Components
 
 | Component | Tech | Path |
