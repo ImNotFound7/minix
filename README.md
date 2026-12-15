@@ -112,3 +112,6 @@ Secrets (DB password, Jenkins admin, Docker Hub and GitHub tokens, Grafana admin
 5. **Metrics:** Grafana → *MiniX overview* (p99 active vs preview, HPA replicas).
 6. **Build mails:** `./scripts/demo-failbuild.sh` pushes a failing engine test: the build fails and
    a FAILED mail lists the test and its error. `./scripts/demo-failbuild.sh revert` fixes it: SUCCESS mail.
+7. **Live market:** `./scripts/market-sim.py` runs simulated traders on MINX (a market maker,
+   informed, momentum and noise takers, patient limit orders) so the web UI shows a moving book.
+   Ctrl-C cancels its resting orders.
