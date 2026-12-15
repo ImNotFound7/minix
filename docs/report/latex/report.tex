@@ -1,0 +1,453 @@
+\documentclass[a4paper,10pt]{article}
+
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{geometry}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, fit}
+\usepackage[hidelinks]{hyperref}
+
+% Page Geometry (same as previous IIIT-B assignments)
+\geometry{a4paper, total={170mm,257mm}, left=16mm, right=16mm, top=30mm, bottom=25mm, headheight=40pt}
+
+% Page Header/Footer Setup
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\includegraphics[width=2cm]{iiitb_logo.jpg}}
+\rhead{\small CSE 816: Software Production Engineering}
+\lfoot{International Institute of Information Technology, Bangalore}
+\rfoot{Page \thepage}
+
+\definecolor{ok}{HTML}{17803D}
+\definecolor{bad}{HTML}{B3261E}
+\newcommand{\done}{\textcolor{ok}{\textbf{Done}}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\setlist{itemsep=1pt, topsep=3pt}
+\renewcommand{\arraystretch}{1.25}
+
+\title{\Huge\textbf{MiniX} \\
+    \vspace{6pt}
+    \Large\textbf{A mock stock exchange whose releases check themselves}\\
+    \vspace{6pt}
+    \large Final Project Report \quad$\cdot$\quad CSE 816: Software Production Engineering\\
+    \normalsize Domain: Finance}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{fancy}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Name} & \textbf{Roll No.} & \textbf{GitHub} \\
+\midrule
+Digvijaysinh Pawar & IMT2023099 & ImNotFound7 \\
+Shivek Ranjan & IMT2023042 & ShivekRanjan \\
+Navish & IMT2023060 & Nishu1508 \\
+\bottomrule
+\end{tabular}
+
+\vspace{12pt}
+\textbf{GitHub repository:} \url{https://github.com/ImNotFound7/minix}\\[3pt]
+\textbf{Docker Hub images:} \url{https://hub.docker.com/u/imnotfound}
+\end{center}
+
+\vspace{10pt}
+\section*{Abstract}
+MiniX is a mock stock exchange built to demonstrate a complete DevOps framework that automates the
+software development life cycle. A push to GitHub triggers Jenkins, which runs the automated tests,
+builds multi-architecture Docker images, publishes them to Docker Hub and records the release in Git.
+Argo CD deploys the release to Kubernetes, where Argo Rollouts switches traffic without downtime. Ansible
+builds the whole platform from one command, with every secret stored in Ansible Vault. The gateway scales
+with a Horizontal Pod Autoscaler, all application logs flow into the ELK stack and a Kibana dashboard,
+and every build sends a success or failure email.
+
+Our innovation targets the finance domain directly: a new matching-engine release is promoted only after
+it proves, on a fixed stream of orders, that it produces exactly the expected trades and stays fast. A
+release that would change trading results is stopped automatically, while users keep trading on the
+previous version.
+
+\newpage
+\tableofcontents
+\newpage
+
+% ---------------------------------------------------------------------------
+\section{Introduction and problem statement}
+Exchanges have a property ordinary web applications lack: a release that changes \emph{which trades
+happen} is wrong even if every health check is green. A matching engine that rounds prices differently,
+or breaks price-time priority, still answers HTTP 200. Standard pipelines would happily deploy it.
+
+MiniX therefore treats correctness as part of delivery. Users place buy and sell limit orders through a
+web UI; a C++ matching engine matches them by price-time priority; a Java gateway validates and stores
+orders and trades in PostgreSQL; every action is logged to ELK and measured in Prometheus. The delivery
+pipeline does not stop at ``the pod is running'': a new engine version goes live only after it passes a
+\textbf{release gate} (Section~\ref{sec:gate}).
+
+\section{Rubric coverage}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{48mm}Lc}
+\toprule
+\textbf{Requirement} & \textbf{How MiniX meets it} & \textbf{Status} \\
+\midrule
+Git push triggers Jenkins (GitHub hook trigger for GITScm polling) & GitHub webhook to Jenkins \texttt{githubPush()} through a cloudflared tunnel; \texttt{pollSCM} as fallback & \done \\
+Automated tests & 38 tests (30 engine, 8 gateway) on every build; a failure stops the pipeline & \done \\
+Images pushed to Docker Hub & 4 multi-arch images (amd64 + arm64), tag \texttt{<sha>-<build>} & \done \\
+Deploy to a target system & Jenkins commits the new tags to Git; Argo CD deploys the Helm chart to Kubernetes & \done \\
+Refresh shows the change & The web UI header shows the running build tag & \done \\
+Docker Compose & Jenkins and the ELK stack run from Compose files & \done \\
+Ansible playbooks & \texttt{site.yml} builds the whole platform & \done \\
+Kubernetes & Minikube; Deployments, StatefulSet, Rollout, Services, PVC, HPA & \done \\
+ELK + Kibana dashboard & Filebeat $\to$ Logstash $\to$ Elasticsearch $\to$ Kibana ``MiniX overview'' & \done \\
+\textbf{Advanced:} Vault & All secrets in an AES-256 encrypted Ansible Vault file & \done \\
+\textbf{Advanced:} Ansible roles & 7 roles: preflight, cluster, platform, secrets, jenkins, app, logging & \done \\
+\textbf{Advanced:} Kubernetes HPA & Gateway HPA, 1--3 replicas at 60\% CPU; measured 1 $\to$ 3 under load & \done \\
+Live patching & Argo Rollouts blue-green: zero-downtime engine releases & \done \\
+\textbf{Innovation} & Release gate: golden-trade replay + p99 latency check before traffic moves & \done \\
+\textbf{Domain} & Finance: limit order book and matching engine & \done \\
+Build result emails & Success and failure mails; the failure mail lists failed tests and errors & \done \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\section{Architecture and design}
+\subsection{Components}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{24mm}P{40mm}L}
+\toprule
+\textbf{Component} & \textbf{Technology} & \textbf{Responsibility} \\
+\midrule
+Engine & C++17, cpp-httplib, nlohmann/json & Limit order book, price-time priority matching, tick rounding, Prometheus metrics, JSON logs \\
+Gateway & Java 17, Spring Boot 3.5, PostgreSQL, Flyway & Public \texttt{/api/v1}, validation, persistence of orders and trades, JSON logs, Micrometer metrics \\
+Web UI & HTML/JS on non-root nginx & Trading desk: order ticket, depth ladder, trade tape, cancel, profit and loss; header shows the running build \\
+Replay runner & Python 3.12 (standard library) & Release-gate check: replays golden orders and compares trades \\
+Market simulator & Python (standard library) & Demo only: simulated traders that keep the book moving \\
+\bottomrule
+\end{tabularx}
+\end{table}
+The contract between components (endpoints, JSON shapes, metric names, Kubernetes names, Helm keys) is
+\texttt{docs/interfaces.md}. It was written first so that all three of us could build in parallel.
+
+\subsection{Delivery path}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=blue!60!black, fill=blue!5, rounded corners=2pt, align=center, font=\small, minimum height=9mm, inner sep=4pt},
+  gate/.style={draw=ok, fill=green!5, rounded corners=2pt, align=center, font=\small, minimum height=9mm, inner sep=4pt},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, draw=black!70},
+  node distance=6mm and 7mm]
+\node[box] (git) {Git push /\\PR merge};
+\node[box, right=of git] (gh) {GitHub\\webhook};
+\node[box, right=of gh] (jk) {Jenkins\\(Compose)};
+\node[box, right=of jk] (tests) {Engine + gateway\\tests};
+\node[box, right=of tests] (img) {4 multi-arch\\images};
+\node[box, below=of img] (hub) {Docker Hub};
+\node[box, below=of tests] (bump) {Bot commits\\new tags to Git};
+\node[box, below=of jk] (mail) {Result\\email};
+\node[box, below=10mm of bump] (argo) {Argo CD};
+\node[box, left=of argo] (helm) {Helm chart on\\Minikube};
+\node[box, right=of argo] (ro) {Argo Rollouts\\blue-green};
+\node[gate, below=of ro] (g) {Gate: replay 286 trades\\+ p99 $<$ 50 ms};
+\node[box, left=of g, xshift=-9mm] (prom) {Promote / abort};
+\draw[arr] (git) -- node[above, font=\scriptsize]{} (gh);
+\draw[arr] (gh) -- (jk);
+\draw[arr] (jk) -- (tests);
+\draw[arr] (tests) -- (img);
+\draw[arr] (img) -- (hub);
+\draw[arr] (img.south west) -- (bump.north east);
+\draw[arr] (jk) -- (mail);
+\draw[arr] (bump) -- node[right, font=\scriptsize]{watches Git} (argo);
+\draw[arr] (argo) -- (helm);
+\draw[arr] (argo) -- (ro);
+\draw[arr] (ro) -- (g);
+\draw[arr] (g) -- (prom);
+\end{tikzpicture}
+\caption{From push to production. Logs go Filebeat $\to$ Logstash $\to$ Elasticsearch $\to$ Kibana; metrics go to Prometheus and Grafana and drive the HPA.}
+\end{figure}
+Jenkins never holds cluster credentials: it only writes to Git. Argo CD makes the cluster match Git
+(GitOps), so every deployment is a reviewed, revertible commit.
+
+\subsection{Tool choices}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{26mm}P{40mm}L}
+\toprule
+\textbf{Need} & \textbf{Used} & \textbf{Why} \\
+\midrule
+Deploy step & Argo CD & Pull-based GitOps: no cluster credentials in CI, drift is self-healed, rollback is \texttt{git revert} \\
+Live patching & Argo Rollouts (blue-green) & Zero-downtime switch, and a place to run checks \emph{before} traffic moves \\
+Monitoring & Prometheus + Grafana, alongside ELK & ELK is for logs; the release gate and the HPA need metrics \\
+Secure storage & Ansible Vault & ``Tools like Vault'': encrypted in Git and used directly by the playbooks \\
+Webhook to a laptop & cloudflared tunnel & Gives GitHub a public HTTPS URL for the laptop's Jenkins \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\section{Application}
+\textbf{Matching engine.} Prices are integers (units of 0.0001), rounded half-up to the configured tick
+size, so there is no floating point in matching and results are exact. Each side of the book is a
+\texttt{std::map<price, deque<Order>>}; trades execute at the resting order's price and partial fills rest
+on the book. One mutex serialises the exchange and matching never reads the clock, so a seeded
+5{,}000-operation test can check that two runs produce identical trades, the book never crosses and
+quantity is conserved. 30 GoogleTest cases include 9 HTTP tests against a real in-process server.
+
+\textbf{Gateway.} The only public API: \texttt{POST /api/v1/orders} validates an order, calls the engine and
+stores the order, its fills and the resting orders it hit; \texttt{DELETE /api/v1/orders/\{id\}} cancels;
+\texttt{GET /api/v1/book/\{symbol\}} and \texttt{GET /api/v1/trades} read the book and trade history. The schema
+is managed by Flyway; errors are always \texttt{\{"error": "..."\}}. It exposes health probes, Prometheus
+metrics and structured JSON logs with the same fields as the engine. 8 tests (Mockito, MockMvc).
+
+\textbf{Web UI.} One static page on non-root nginx, laid out as a trading desk and refreshed every 2\,s
+(Figure~\ref{fig:web}): an order ticket, a depth ladder (asks above, bids below, clicking a price fills the
+ticket), a trade tape, a list of the user's orders with Cancel, and a profit-and-loss box (bought, sold,
+shares held, and profit valued at the last trade price). The header shows the build tag that Jenkins
+writes into the image, so after a push a browser refresh visibly shows the new release. There are
+deliberately no user accounts; the focus is delivery.
+
+\textbf{Market simulator} (demo only). A trade needs a buyer and a seller, so \texttt{scripts/market-sim.py}
+plays the other traders: a market maker quoting around a hidden fair value that drifts and jumps on news,
+informed, momentum and noise takers, and patient limit orders that expire.
+
+% ---------------------------------------------------------------------------
+\section{CI/CD pipeline}
+\subsection{Git and GitHub}
+\texttt{main} is protected: every change goes through a pull request with one approval (40 pull requests),
+merged with merge commits so history shows who did what. Only the \texttt{minix-ci} bot pushes to
+\texttt{main} directly, and only to bump image tags.
+
+\subsection{Jenkins}
+Jenkins 2.541.3 LTS runs from \textbf{Docker Compose} with the Docker CLI and buildx. \textbf{Configuration as
+code} creates the admin user, the Docker Hub, GitHub and SMTP credentials, and the pipeline job at startup;
+nothing is configured by hand. The trigger is the GitHub hook (through a cloudflared tunnel, over HTTP/2
+because the campus network blocks UDP), with \texttt{pollSCM} every 2 minutes as a fallback.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{30mm}Lr}
+\toprule
+\textbf{Stage} & \textbf{What it does} & \textbf{Time} \\
+\midrule
+Skip bot commit & Skips the build if every commit since the last tag bump is the bot's (prevents a build loop) & 0\,s \\
+Engine tests & CMake + GoogleTest in a pinned \texttt{gcc:14} image; JUnit report & 7\,s \\
+Gateway tests & Maven tests inside the multi-stage image build; JUnit report & $<$1\,s (cached) \\
+Docker Hub login & Uses the \texttt{dockerhub} credential & 4\,s \\
+Images & engine, gateway, web, replay-runner for linux/amd64 + linux/arm64, pushed to Docker Hub & 42\,s \\
+Bump image tags & \texttt{minix-ci} commits the new tags to \texttt{values.yaml}; retries if \texttt{main} moved & 3\,s \\
+\bottomrule
+\end{tabularx}
+\caption*{Stage times from a typical build (\#40, about 60\,s in total).}
+\end{table}
+
+\subsection{Build result emails}
+Every real build ends with an email to the whole team (email-ext plugin, Gmail SMTP, login stored in the
+Vault). \textbf{Success:} commit, test counts and image tag. \textbf{Failure:} the failed tests with their error
+messages and the last 60 log lines. Skipped bot builds send nothing, and a mail problem can never change a
+build's result. \texttt{scripts/demo-failbuild.sh} pushes a deliberately failing test to show the failure mail;
+its \texttt{revert} option fixes it and produces the success mail.
+
+% ---------------------------------------------------------------------------
+\section{Containers, Ansible and Vault}
+\textbf{Docker.} Multi-stage Dockerfiles: the engine builds in \texttt{gcc:14-bookworm} and runs on
+\texttt{debian:bookworm-slim}; the gateway builds with Maven and runs on \texttt{eclipse-temurin:17-jre}; the
+web UI runs as a non-root user. \textbf{Docker Compose} runs Jenkins and the ELK stack.
+
+\textbf{Ansible.} \texttt{ansible-playbook site.yml --ask-vault-pass} builds the entire platform and is
+idempotent. Each role is also a tag, so any part can be re-run alone.
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{24mm}L}
+\toprule
+\textbf{Role} & \textbf{What it does} \\
+\midrule
+\texttt{preflight} & Checks tools, versions, Docker memory, and that every Vault secret is set \\
+\texttt{cluster} & Minikube (Kubernetes v1.36.4, 6 CPU, 7 GB) and metrics-server (needed by the HPA) \\
+\texttt{platform} & Argo CD, Argo Rollouts, kube-prometheus-stack, from pinned Helm chart versions \\
+\texttt{secrets} & Kubernetes DB Secret and the Jenkins credentials file, from the Vault \\
+\texttt{jenkins} & Builds and starts Jenkins with Docker Compose, waits until it answers \\
+\texttt{app} & Registers the MiniX Argo CD application; Argo CD then deploys from Git \\
+\texttt{logging} & Starts ELK with Docker Compose, deploys Filebeat, imports the Kibana dashboard \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\textbf{Vault.} All secrets (database, Jenkins admin, Docker Hub, GitHub, Grafana, SMTP) live only in
+\nolinkurl{group_vars/all/vault.yml}, AES-256 encrypted with Ansible Vault and committed. The vault password is
+shared within the team offline and never stored in the repository.
+
+% ---------------------------------------------------------------------------
+\section{Kubernetes and autoscaling}
+One Helm chart, deployed by Argo CD from \texttt{main} with automated sync, prune and self-heal.
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{62mm}L}
+\toprule
+\textbf{Object} & \textbf{Notes} \\
+\midrule
+\texttt{minix-engine} Rollout + active and preview Services & Blue-green with the release gate \\
+\texttt{minix-gateway} Deployment + \textbf{HPA} & Probes; 1--3 replicas at 60\% CPU; DB credentials from a Secret \\
+\texttt{minix-web} Deployment & Non-root nginx \\
+\texttt{minix-postgres} StatefulSet + 1\,GiB volume & Persistent order and trade storage \\
+ServiceMonitors, AnalysisTemplates & Metrics for Prometheus; the two release-gate checks \\
+Grafana dashboard ConfigMap & Loaded automatically by Grafana \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\textbf{HPA test.} \texttt{scripts/load-gateway.sh} runs 20 parallel clients inside the cluster. Gateway CPU rose
+from 7\% to 204\% of the 60\% target and the HPA scaled \textbf{1 $\to$ 3 replicas within about 10\,s}; it scaled
+back to 1 a minute after the load stopped.
+
+% ---------------------------------------------------------------------------
+\section{Innovation: the release gate}\label{sec:gate}
+A new engine release is promoted only if it is \textbf{provably correct and fast}:
+\begin{enumerate}
+\item Argo Rollouts starts the new version behind \texttt{minix-engine-preview}; \texttt{minix-engine} keeps
+serving the old one (blue-green, zero downtime).
+\item Two analyses run against the preview:
+  \begin{itemize}
+  \item \textbf{Trade replay} (Kubernetes Job): sends a fixed, seeded stream of 400 orders and cancels on a
+  fresh symbol and compares the resulting trades (buyer, seller, price, quantity, in order) with 286
+  expected trades. Any difference fails.
+  \item \textbf{Latency} (Prometheus): p99 order latency of the preview must stay below 50\,ms.
+  \end{itemize}
+\item Both pass $\to$ automatic promotion. Either fails $\to$ the rollout aborts and traffic never moves.
+\end{enumerate}
+The tick size is set in the Rollout's own pod template, so a bad value only ever reaches the preview.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{clLcl}
+\toprule
+\textbf{Rev.} & \textbf{Change} & \textbf{Replay} & \textbf{p99} & \textbf{Result} \\
+\midrule
+4 & Normal build & 286/286 match & 0.5\,ms & \textcolor{ok}{\textbf{Promoted}} \\
+7 & Bad tick size 0.05 & 301 trades; differs at trade 1 (100.40 vs 100.39) & -- & \textcolor{bad}{\textbf{Aborted}}, live engine untouched \\
+8 & Revert to 0.01 & match & pass & \textcolor{ok}{\textbf{Promoted}} \\
+\bottomrule
+\end{tabularx}
+\caption*{Live results. During revision 7 users kept trading on the old engine.}
+\end{table}
+Health checks only prove that a process runs; the replay proves that the \emph{business logic} did not
+change, which is what matters for an exchange. The same pattern applies to any system with a reference
+output, such as pricing, billing or ML models.
+
+% ---------------------------------------------------------------------------
+\section{Logging and monitoring}
+\textbf{ELK.} Elasticsearch, Logstash and Kibana 8.19.26 run from Docker Compose on the host. A Filebeat
+DaemonSet ships the pods' JSON log lines to Logstash, which parses them into daily
+\texttt{minix-logs-*} indices. The Kibana dashboard \textbf{``MiniX overview''} shows engine activity per minute,
+traded quantity by symbol, rejected requests by reason, log lines by service and level, and a table of
+application events (Figure~\ref{fig:kibana}).
+
+\textbf{Prometheus and Grafana.} kube-prometheus-stack scrapes the engine and gateway. The Grafana dashboard
+shows order and trade rates, p99 latency of the active and preview engines (what the gate checks), book
+depth, gateway latency and HPA replicas.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{kibana.png}
+\caption{Kibana ``MiniX overview'': over 100,000 application log events from the engine and gateway.}
+\label{fig:kibana}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Results}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{48mm}L}
+\toprule
+\textbf{Check} & \textbf{Result} \\
+\midrule
+Push $\to$ tests $\to$ Docker Hub $\to$ deploy & Every merge to \texttt{main} ran the full pipeline and was deployed by Argo CD \\
+Refresh shows the change & Web UI header shows the build of the last merge (Figure~\ref{fig:web}) \\
+Build emails & Failing test pushed: FAILED mail with the test and its error; fix pushed: SUCCESS mail \\
+Logs in Kibana & Over 100,000 application events indexed \\
+HPA & 1 $\to$ 3 replicas in about 10\,s under load \\
+Release gate & Good release promoted; bad release aborted with no user impact \\
+Ansible + Vault & Full \texttt{site.yml} run with the encrypted Vault: \texttt{failed=0} \\
+Matching & Buy 8 at 51 vs asks 49$\times$5, 50$\times$10: fills 5 at 49, 3 at 50; 7 rest \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.7\textwidth]{web.png}
+\caption{MiniX web UI with the market simulator running. The header shows the running build (\texttt{088bebe-67}), so a refresh after a push shows the new release.}
+\label{fig:web}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Challenges and how we solved them}
+{\small
+\begin{xltabular}{\textwidth}{P{48mm}L}
+\toprule
+\textbf{Problem} & \textbf{Cause and fix} \\
+\midrule
+\endhead
+Webhook to the laptop failed & The campus network blocks QUIC/UDP; the tunnel now uses HTTP/2 and waits for a live connection \\
+A teammate's merge was not built & The bot's tag bump landed on top of it; the skip rule now checks every commit since the last bump \\
+Correct release aborted by the gate & p99 via \texttt{rate()} was NaN when Prometheus scraped late; the gate now reads the preview pod's cumulative histogram. It failed safe: no traffic moved \\
+Logs rejected by Elasticsearch & The app's \texttt{event} field clashed with ECS; Logstash now parses app JSON under \texttt{app.*} \\
+Build loop after a late failure & The skip rule followed the last \emph{successful} build; it now follows the commit named in the last tag bump \\
+Ansible Helm step failed & The project path contains a space; Helm values are now passed inline \\
+Local ports went dead after deploys & \texttt{kubectl port-forward} pins one pod and can hang when a release replaces it; \texttt{forward.sh} now probes each port and reconnects \\
+\bottomrule
+\end{xltabular}
+}
+
+% ---------------------------------------------------------------------------
+\section{How to run and demo}
+\begin{verbatim}
+git clone https://github.com/ImNotFound7/minix.git && cd minix
+cd infra/ansible && ansible-playbook site.yml --ask-vault-pass   # builds everything
+cd ../.. && ./scripts/forward.sh && ./scripts/tunnel.sh          # local ports + webhook
+\end{verbatim}
+Web UI \texttt{localhost:8082} $\cdot$ Jenkins \texttt{:8090} $\cdot$ Kibana \texttt{:5601} $\cdot$ Grafana \texttt{:3000} $\cdot$ Argo CD \texttt{:8443}
+\begin{enumerate}
+\item \textbf{Push $\to$ live:} merge a visible change; after the pipeline, refresh the web UI to see the new build tag.
+\item \textbf{Build emails:} \texttt{./scripts/demo-failbuild.sh} $\to$ FAILED mail; \texttt{revert} $\to$ SUCCESS mail.
+\item \textbf{Release gate:} \texttt{./scripts/demo-badconfig.sh} $\to$ rollout aborts; \texttt{revert} restores.
+\item \textbf{HPA:} \texttt{./scripts/load-gateway.sh} and \texttt{kubectl -n minix get hpa -w} (1 $\to$ 3).
+\item \textbf{Logs and metrics:} Kibana and Grafana $\to$ ``MiniX overview''.
+\item \textbf{Live market:} \texttt{./scripts/market-sim.py} keeps the book moving while orders are placed in the web UI.
+\end{enumerate}
+
+% ---------------------------------------------------------------------------
+\section{Team contributions}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{36mm}L}
+\toprule
+\textbf{Member} & \textbf{Owned} \\
+\midrule
+\textbf{Digvijaysinh Pawar}\newline IMT2023099 & Interface contract, C++ matching engine and its tests, engine logs, Jenkins engine test stage, replay runner and golden data, release gate (Rollout and analyses), README and architecture documentation; reviewer for pull requests \\
+\textbf{Shivek Ranjan}\newline IMT2023042 & Gateway (API, persistence, schema, logs, tests), web UI, Helm chart, Argo CD application, HPA, ServiceMonitors, engine HTTP tests, demo scripts and market simulator, application and Kubernetes documentation \\
+\textbf{Navish}\newline IMT2023060 & Tool pinning, Jenkins (Compose, configuration as code, Jenkinsfile, webhook, build emails), Dockerfiles, Ansible roles and Vault, ELK and Kibana dashboard, Grafana dashboard, pipeline and monitoring documentation \\
+\bottomrule
+\end{tabularx}
+\end{table}
+Every change went through a reviewed pull request; the full history is on GitHub.
+
+% ---------------------------------------------------------------------------
+\section{Conclusion and future work}
+MiniX automates the full life cycle of a finance application: a push is tested, published to Docker Hub,
+deployed to Kubernetes without downtime, monitored in ELK and Grafana, and scaled by the HPA, all built
+from one Ansible command with secrets in Ansible Vault. The main lesson is that ``deployed and healthy''
+is not the same as ``correct'': where correctness is the product, the pipeline itself must check business
+behaviour before users see a change.
+
+\textbf{Future work:} canary releases on mirrored traffic, image scanning, alerting, and user accounts.
+
+\end{document}
