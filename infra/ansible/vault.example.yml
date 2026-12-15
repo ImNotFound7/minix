@@ -6,3 +6,6 @@ vault_jenkins_admin_password: ""
 vault_dockerhub_token: ""
 vault_github_token: ""
 vault_grafana_admin_password: ""
+vault_smtp_user: ""          # Gmail address that sends build mails
+vault_smtp_password: ""      # Gmail app password (Google account > Security > App passwords)
+vault_notify_to: ""          # optional: comma-separated recipients (default: vault_smtp_user)

@@ -19,6 +19,10 @@ and points the repo webhook at it; `pollSCM H/2` is the fallback.
 | Images | engine, gateway, web, replay-runner for **linux/amd64 + linux/arm64**, tag `<sha7>-<build>`, pushed to Docker Hub |
 | Bump image tags | minix-ci commits the tags to `values.yaml`, retries if main moved |
 
+**Build mails:** every real build ends with an email (email-ext, Gmail SMTP configured as code).
+Success: commit, test counts, image tag. Failure: the failed tests with their error messages and
+the last 60 log lines. Skipped bot builds send nothing. The SMTP login is in the Vault.
+
 Two real bugs found and fixed: the tunnel never connected on the campus network (PR #8), and a
 tag bump that landed on top of a teammate's merge made the next build skip that merge (PR #14).
 
