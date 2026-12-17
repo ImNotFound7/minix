@@ -3,7 +3,7 @@ engine:
   image:
     repository: docker.io/imnotfound/minix-engine
     tag: "907f51a-93"
-  tickSize: "0.05"
+  tickSize: "0.01"
   gate:
     p99Seconds: "0.05"   # release gate: preview p99 order latency must be below this
   replicas: 1
